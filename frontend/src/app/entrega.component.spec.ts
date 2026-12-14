@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { Carro } from './carro.model';
+import { signal } from '@angular/core';
+import { AuthService } from './auth.service';
 import { CarrosService, ContenedorNoEncontrado } from './carros.service';
 import { EntregaComponent, LIMITE_LISTA } from './entrega.component';
 
@@ -28,14 +30,19 @@ describe('EntregaComponent', () => {
   let entregarPorContenedor: ReturnType<typeof vi.fn>;
   let listarEnTransito: ReturnType<typeof vi.fn>;
   let entregar: ReturnType<typeof vi.fn>;
+  let registrar: ReturnType<typeof vi.fn>;
 
-  async function crear(respuesta: unknown = of(DISPONIBLE), lista: unknown = of(EN_TRANSITO)) {
+  async function crear(respuesta: unknown = of(DISPONIBLE), lista: unknown = of(EN_TRANSITO), tipoDelPerfil: string | null = 'poy') {
     entregarPorContenedor = vi.fn().mockReturnValue(respuesta);
     listarEnTransito = vi.fn().mockReturnValue(lista);
     entregar = vi.fn().mockReturnValue(of({ ...DISPONIBLE, numero: 'P001A' }));
+    registrar = vi.fn().mockReturnValue(of({ ...DISPONIBLE, numero: 'P999A' }));
     await TestBed.configureTestingModule({
       imports: [EntregaComponent],
-      providers: [{ provide: CarrosService, useValue: { entregarPorContenedor, listarEnTransito, entregar } }],
+      providers: [
+        { provide: CarrosService, useValue: { entregarPorContenedor, listarEnTransito, entregar, registrar } },
+        { provide: AuthService, useValue: { permisos: signal({ tipo: tipoDelPerfil }) } },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(EntregaComponent);
     fixture.detectChanges();
@@ -256,6 +263,63 @@ describe('EntregaComponent', () => {
       expect(el.textContent).toContain(`Se muestran los primeros ${LIMITE_LISTA}`);
       buscar('P055');
       expect(filas().length).toBe(1);
+    });
+
+    describe('registrar un carro que aún no está en el sistema', () => {
+      const botonRegistrar = () =>
+        [...el.querySelectorAll<HTMLButtonElement>('.registro button')].find((b) => b.textContent?.includes('Registrar y liberar'));
+      const confirmar = () =>
+        [...el.querySelectorAll<HTMLButtonElement>('.registro button')].find((b) => b.textContent?.includes('Sí, registrar'));
+
+      it('no ofrece registrar mientras no se escribe nada ni cuando el número ya está en la lista', async () => {
+        await crear();
+        expect(el.querySelector('.registro')).toBeNull();
+        buscar('P001A');
+        expect(el.querySelector('.registro')).toBeNull();
+      });
+
+      it('si lo escrito no existe, pide confirmar y lo registra con el proceso del perfil', async () => {
+        await crear();
+        buscar('P999A');
+        botonRegistrar()!.click();
+        fixture.detectChanges();
+        expect(registrar).not.toHaveBeenCalled();
+
+        confirmar()!.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(registrar).toHaveBeenCalledWith('P999A', undefined);
+        expect(el.querySelector('.por-carro [role="status"]')?.textContent).toContain('Carro P999A registrado');
+      });
+
+      it('quien no tiene proceso propio debe elegirlo antes de registrar', async () => {
+        await crear(of(DISPONIBLE), of(EN_TRANSITO), null);
+        buscar('P999A');
+        expect(botonRegistrar()!.disabled).toBe(true);
+
+        const proceso = el.querySelector<HTMLSelectElement>('select[name="proceso"]')!;
+        proceso.value = 'dty';
+        proceso.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+        botonRegistrar()!.click();
+        fixture.detectChanges();
+        confirmar()!.click();
+
+        expect(registrar).toHaveBeenCalledWith('P999A', 'dty');
+      });
+
+      it('muestra el error de la API, por ejemplo si el número ya existe', async () => {
+        await crear();
+        registrar.mockReturnValue(throwError(() => ({ status: 409, error: { detail: 'Ya existe un carro con ese número' } })));
+        buscar('P999A');
+        botonRegistrar()!.click();
+        fixture.detectChanges();
+        confirmar()!.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(el.querySelector('.por-carro [role="alert"]')?.textContent).toContain('Ya existe un carro');
+      });
     });
   });
 });

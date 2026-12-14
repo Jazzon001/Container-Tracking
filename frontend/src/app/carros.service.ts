@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map, of, switchMap, throwError } from 'rxjs';
 import { API_URL } from './api.config';
-import { Carro } from './carro.model';
+import { Carro, TipoCarro } from './carro.model';
 
 /** El número escaneado o escrito no corresponde a ningún carro registrado. */
 export class CarroNoExiste extends Error {
@@ -68,6 +68,14 @@ export class CarrosService {
   /** Libera un carro elegido de la lista, sin escanear su contenedor elemento: queda disponible para POY. */
   entregar(carroId: number): Observable<Carro> {
     return this.http.post<Carro>(`${this.apiUrl}/carros/${carroId}/entrega`, {});
+  }
+
+  /**
+   * Da de alta un carro que regresa vacío y aún no está en el sistema: queda disponible.
+   * El proceso solo se envía si el perfil no tiene uno propio (administrador, almacén).
+   */
+  registrar(numero: string, tipo?: TipoCarro): Observable<Carro> {
+    return this.http.post<Carro>(`${this.apiUrl}/carros/registro`, tipo ? { numero, tipo } : { numero });
   }
 
   /** Busca un carro por un campo exacto; si no hay ninguno, falla con el error indicado. */

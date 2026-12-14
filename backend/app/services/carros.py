@@ -5,7 +5,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.errores import CarroNoEncontrado, ContenedorEnUso, EstadoInvalido
+from app.errores import CarroExistente, CarroNoEncontrado, ContenedorEnUso, EstadoInvalido
 from app.models import Carga, Carro, EstadoCarro, TipoCarro
 from app.tiempo import ahora
 
@@ -14,6 +14,18 @@ def obtener_carro(db: Session, carro_id: int) -> Carro:
     carro = db.get(Carro, carro_id)
     if carro is None:
         raise CarroNoEncontrado()
+    return carro
+
+
+def registrar_disponible(db: Session, numero: str, tipo: TipoCarro) -> Carro:
+    """Da de alta un carro, que queda disponible. Falla si el número ya existe."""
+    carro = Carro(numero=numero, tipo=tipo)
+    db.add(carro)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise CarroExistente()
     return carro
 
 

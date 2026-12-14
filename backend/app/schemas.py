@@ -27,6 +27,14 @@ class CarroCreate(BaseModel):
     tipo: TipoCarro
 
 
+class CarroRegistro(BaseModel):
+    """Alta de un carro que llega vacío y aún no está en el sistema. El proceso solo se
+    indica si el perfil no tiene uno propio (administrador, almacén)."""
+
+    numero: Codigo
+    tipo: TipoCarro | None = None
+
+
 class CargaCarro(BaseModel):
     contenedor_elemento: Codigo
 

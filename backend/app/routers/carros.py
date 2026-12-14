@@ -1,11 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.exc import IntegrityError
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencias import carro_accesible, permisos_de, requiere_permiso, requiere_roles, usuario_actual
+from app.errores import ProcesoRequerido, SinPermiso
 from app.models import Carro, EstadoCarro, Rol, TipoCarro, Usuario
-from app.schemas import CargaCarro, CarroCreate, CarroOut
+from app.schemas import CargaCarro, CarroCreate, CarroOut, CarroRegistro
 from app.services import carros as servicio
 
 # Consultar carros: cualquier usuario con sesión iniciada, pero solo los de su proceso.
@@ -20,14 +20,27 @@ router = APIRouter(prefix="/carros", tags=["carros"], dependencies=[Depends(usua
     dependencies=[Depends(requiere_roles(Rol.ADMIN))],
 )
 def crear_carro(datos: CarroCreate, db: Session = Depends(get_db)):
-    carro = Carro(numero=datos.numero, tipo=datos.tipo)
-    db.add(carro)
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(status.HTTP_409_CONFLICT, "Ya existe un carro con ese número")
-    return carro
+    return servicio.registrar_disponible(db, datos.numero, datos.tipo)
+
+
+@router.post(
+    "/registro",
+    response_model=CarroOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(requiere_permiso("liberar"))],
+)
+def registrar_carro(
+    datos: CarroRegistro, usuario: Usuario = Depends(usuario_actual), db: Session = Depends(get_db)
+):
+    """Un carro que regresa vacío y todavía no existe en el sistema se da de alta ya disponible
+    (equivale a liberarlo). Cada perfil solo puede registrar carros de su proceso."""
+    permisos = permisos_de(usuario)
+    tipo = datos.tipo or permisos.tipo
+    if tipo is None:
+        raise ProcesoRequerido()
+    if not permisos.ve(tipo):
+        raise SinPermiso()
+    return servicio.registrar_disponible(db, datos.numero, tipo)
 
 
 @router.get("", response_model=list[CarroOut])

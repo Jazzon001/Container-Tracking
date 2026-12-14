@@ -146,6 +146,21 @@ describe('CarrosService', () => {
     });
   });
 
+  describe('registrar', () => {
+    it('da de alta el carro; envía el proceso solo si se indica', () => {
+      servicio.registrar('P-1').subscribe();
+      const sin = http.expectOne('http://api.test/carros/registro');
+      expect(sin.request.method).toBe('POST');
+      expect(sin.request.body).toEqual({ numero: 'P-1' });
+      sin.flush(CARRO);
+
+      servicio.registrar('P-2', 'dty').subscribe();
+      const con = http.expectOne('http://api.test/carros/registro');
+      expect(con.request.body).toEqual({ numero: 'P-2', tipo: 'dty' });
+      con.flush(CARRO);
+    });
+  });
+
   describe('entregarPorContenedor', () => {
     const EN_TRANSITO: Carro = { ...CARRO, estado: 'en_transito', contenedor_elemento: '100123' };
 

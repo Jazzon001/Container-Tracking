@@ -25,6 +25,20 @@ class EstadoInvalido(ErrorDeNegocio):
         super().__init__(detalle)
 
 
+class CarroExistente(ErrorDeNegocio):
+    codigo_http = 409
+
+    def __init__(self) -> None:
+        super().__init__("Ya existe un carro con ese número")
+
+
+class ProcesoRequerido(ErrorDeNegocio):
+    codigo_http = 422
+
+    def __init__(self) -> None:
+        super().__init__("Indica el proceso (poy, dty o twisting) del carro")
+
+
 class ContenedorEnUso(ErrorDeNegocio):
     codigo_http = 409
 
