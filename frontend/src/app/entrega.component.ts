@@ -206,7 +206,17 @@ export class EntregaComponent implements OnInit {
     });
   }
 
+  /** Solo un carro en tránsito se libera; en los otros estados se explica qué pasa, sin dar error de la API. */
   private liberarEscaneado(carro: Carro): void {
+    if (carro.estado === 'disponible') {
+      this.operacion.mensaje.set(`El carro ${carro.numero} ya estaba disponible: no hay nada que liberar`);
+      this.alTerminar();
+      return;
+    }
+    if (carro.estado === 'en_mantenimiento') {
+      this.operacion.fallar(`El carro ${carro.numero} está en mantenimiento: registra su salida antes de liberarlo`);
+      return;
+    }
     this.operacion.ejecutar(
       this.carros.entregar(carro.id),
       (liberado) => `Carro ${liberado.numero} liberado: ya está disponible para ${ETIQUETAS_TIPO[liberado.tipo]}`,

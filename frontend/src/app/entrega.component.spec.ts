@@ -32,7 +32,7 @@ describe('EntregaComponent', () => {
   let entregar: ReturnType<typeof vi.fn>;
   let registrar: ReturnType<typeof vi.fn>;
 
-  async function crear(respuesta: unknown = of(DISPONIBLE), lista: unknown = of(EN_TRANSITO), tipoDelPerfil: string | null = 'poy') {
+  async function crear(respuesta: unknown = of(EN_TRANSITO[0]), lista: unknown = of(EN_TRANSITO), tipoDelPerfil: string | null = 'poy') {
     buscarPorNumero = vi.fn().mockReturnValue(respuesta);
     listarEnTransito = vi.fn().mockReturnValue(lista);
     entregar = vi.fn().mockReturnValue(of({ ...DISPONIBLE, numero: 'P001A' }));
@@ -110,6 +110,28 @@ describe('EntregaComponent', () => {
 
     expect(el.querySelector('form [role="alert"]')?.textContent).toContain('El carro no está en tránsito');
     expect(campo().value).toBe('P001A');
+  });
+
+  describe('carro que no está en tránsito', () => {
+    it('si ya está disponible, lo avisa sin error y no llama a la API de liberar', async () => {
+      await crear(of({ ...DISPONIBLE, estado: 'disponible' }));
+      escribir('P001A');
+      await enviar();
+
+      expect(entregar).not.toHaveBeenCalled();
+      expect(el.querySelector('form [role="status"]')?.textContent).toContain('ya estaba disponible');
+      expect(el.querySelector('form [role="alert"]')).toBeNull();
+      expect(campo().value).toBe('');
+    });
+
+    it('si está en mantenimiento, pide registrar su salida primero', async () => {
+      await crear(of({ ...DISPONIBLE, estado: 'en_mantenimiento' }));
+      escribir('P001A');
+      await enviar();
+
+      expect(entregar).not.toHaveBeenCalled();
+      expect(el.querySelector('form [role="alert"]')?.textContent).toContain('está en mantenimiento');
+    });
   });
 
   describe('carro que aún no está en el sistema', () => {
