@@ -105,7 +105,7 @@ Backend (FastAPI + SQLAlchemy) y frontend (Angular) en desarrollo.
 | `GET /carros` | Lista carros; filtros opcionales `?estado=`, `?numero=`, `?tipo=` y `?contenedor_elemento=` |
 | `GET /carros/{id}` | Consulta un carro |
 | `POST /carros/{id}/carga` | El digitador carga un carro con su contenedor elemento (sale del stock disponible) |
-| `POST /carros/{id}/entrega` | Se libera el carro: vuelve al stock disponible (pantalla *Recibir*, escribiendo o escaneando el contenedor elemento, o eligiendo el carro en la lista de los que están en tránsito) |
+| `POST /carros/{id}/entrega` | Se libera el carro: vuelve al stock disponible (pantalla *Liberar*, escribiendo o escaneando el número del carro, o eligiéndolo en la lista de los que están en tránsito). Un carro que aún no existe se da de alta con `POST /carros/registro` |
 | `GET /cargas` | Historial de viajes (carro, contenedor elemento, cargada y recibida); filtros `?numero=` y `?contenedor_elemento=`, y `?limite=` |
 | `POST /carros/{id}/mantenimiento` | Un carro disponible entra a mantenimiento |
 | `POST /carros/{id}/mantenimiento/salida` | El carro sale de mantenimiento |
@@ -123,7 +123,7 @@ Los carros se importan del Excel que se descarga de NOW (hoja `Containers`; el t
 
 Todas las rutas, salvo `/health` y `/auth/login`, exigen iniciar sesión. Cada perfil pertenece a un **proceso** y **solo ve y toca los carros de ese proceso** (el administrador ve todos). Pedir un carro de otro proceso responde 404.
 
-| Perfil | Carros de | Cargar | Liberar (*Recibir*) | Mantenimiento |
+| Perfil | Carros de | Cargar | Liberar | Mantenimiento |
 |---|---|---|---|---|
 | Digitador POY | POY | sí | sí | sí |
 | Intermedio POY, Empacador POY | POY | no | sí | sí |

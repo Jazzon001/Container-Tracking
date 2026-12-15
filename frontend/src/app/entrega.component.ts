@@ -3,7 +3,7 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { mensajeDeApi } from './api-error';
 import { AuthService } from './auth.service';
 import { Carro, ETIQUETAS_TIPO, TIPOS, TipoCarro } from './carro.model';
-import { CarrosService } from './carros.service';
+import { CarroNoExiste, CarrosService } from './carros.service';
 import { Operacion } from './operacion';
 import { hace } from './tiempo';
 
@@ -14,31 +14,55 @@ export const LIMITE_LISTA = 50;
   selector: 'app-entrega',
   imports: [ReactiveFormsModule],
   template: `
-    <h1>Recibir carro</h1>
+    <h1>Liberar carro</h1>
     <p class="ayuda">
-      Escanea o escribe el código del contenedor elemento del carro que regresa vacío.
+      Escanea o escribe el número del carro que regresa vacío. Si el carro aún no está en el sistema,
+      se te ofrece registrarlo.
     </p>
 
     <form (submit)="enviar($event)">
       <label>
-        Contenedor elemento
+        Número de carro
         <input
-          #contenedor
-          name="contenedor"
+          #carro
+          name="carro"
           autocomplete="off"
+          autocapitalize="characters"
           [formControl]="codigo"
         />
       </label>
-      <button type="submit" [disabled]="operacion.enviando()">Recibir carro</button>
+      <button type="submit" [disabled]="operacion.enviando()">Liberar carro</button>
 
       @if (operacion.mensaje()) { <p role="status">{{ operacion.mensaje() }}</p> }
       @if (operacion.error()) { <p role="alert">{{ operacion.error() }}</p> }
     </form>
 
+    @if (porRegistrar(); as numero) {
+      <div class="registro" role="group" aria-label="Registrar carro nuevo">
+        <p class="detalle">El carro {{ numero }} no está en el sistema. Se registrará como disponible.</p>
+        @if (!tipoPropio()) {
+          <label>
+            Proceso del carro
+            <select name="proceso" #proceso (change)="tipoElegido.set(proceso.value)">
+              <option value="">Elige un proceso</option>
+              @for (tipo of tipos; track tipo) { <option [value]="tipo">{{ etiquetas[tipo] }}</option> }
+            </select>
+          </label>
+        }
+        <div class="confirmar">
+          <span>¿Registrar {{ numero }}?</span>
+          <button type="button" [disabled]="registro.enviando() || !tipoRegistro()" (click)="registrar(numero)">Sí, registrar</button>
+          <button type="button" class="secundario" (click)="porRegistrar.set(null)">Cancelar</button>
+        </div>
+        @if (registro.error()) { <p role="alert">{{ registro.error() }}</p> }
+      </div>
+    }
+    @if (registro.mensaje()) { <p role="status">{{ registro.mensaje() }}</p> }
+
     <section class="por-carro" aria-labelledby="titulo-por-carro">
       <h2 id="titulo-por-carro">Liberar por carro</h2>
       <p class="ayuda">
-        ¿No tienes el código a la mano? Busca el carro en la lista de los que están en tránsito y pulsa Liberar.
+        ¿No tienes el número a la mano? Busca el carro en la lista de los que están en tránsito y pulsa Liberar.
       </p>
 
       <label>
@@ -56,8 +80,6 @@ export const LIMITE_LISTA = 50;
 
       @if (liberacion.mensaje()) { <p role="status">{{ liberacion.mensaje() }}</p> }
       @if (liberacion.error()) { <p role="alert">{{ liberacion.error() }}</p> }
-      @if (registro.mensaje()) { <p role="status">{{ registro.mensaje() }}</p> }
-      @if (registro.error()) { <p role="alert">{{ registro.error() }}</p> }
       @if (errorLista()) { <p role="alert">{{ errorLista() }}</p> }
 
       @if (cargando()) {
@@ -92,33 +114,6 @@ export const LIMITE_LISTA = 50;
             <li class="vacio">No hay carros en tránsito para mostrar</li>
           }
         </ul>
-
-        @if (puedeRegistrar()) {
-          <div class="registro">
-            <p class="detalle">
-              ¿{{ busqueda().trim() }} no está en la lista? Si es un carro que aún no está en el sistema,
-              regístralo: quedará disponible.
-            </p>
-            @if (!tipoPropio()) {
-              <label>
-                Proceso del carro
-                <select name="proceso" #proceso (change)="tipoElegido.set(proceso.value)">
-                  <option value="">Elige un proceso</option>
-                  @for (tipo of tipos; track tipo) { <option [value]="tipo">{{ etiquetas[tipo] }}</option> }
-                </select>
-              </label>
-            }
-            @if (registrando()) {
-              <div class="confirmar">
-                <span>¿Registrar {{ busqueda().trim() }} como disponible?</span>
-                <button type="button" [disabled]="registro.enviando()" (click)="registrar()">Sí, registrar</button>
-                <button type="button" class="secundario" (click)="registrando.set(false)">Cancelar</button>
-              </div>
-            } @else {
-              <button type="button" [disabled]="!tipoRegistro()" (click)="registrando.set(true)">Registrar y liberar</button>
-            }
-          </div>
-        }
       }
     </section>
   `,
@@ -135,14 +130,14 @@ export const LIMITE_LISTA = 50;
     }
     .carro small { display: block; color: var(--color-suave); }
     .confirmar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-    .registro { margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed var(--color-borde); }
+    .registro { margin: 1rem 0; padding: 1rem; background: var(--color-superficie); border: 1px solid var(--color-borde); border-radius: var(--radio); }
     .vacio { padding: 1.5rem 0; text-align: center; color: var(--color-suave); }
   `,
 })
 export class EntregaComponent implements OnInit {
   private readonly carros = inject(CarrosService);
   private readonly auth = inject(AuthService);
-  private readonly campoContenedor = viewChild.required<ElementRef<HTMLInputElement>>('contenedor');
+  private readonly campoCarro = viewChild.required<ElementRef<HTMLInputElement>>('carro');
 
   readonly limite = LIMITE_LISTA;
   readonly hace = hace;
@@ -162,12 +157,13 @@ export class EntregaComponent implements OnInit {
   readonly errorLista = signal('');
   /** El carro que se está por liberar: pide una confirmación antes, porque no se puede deshacer. */
   readonly confirmando = signal<number | null>(null);
-  /** Se está por registrar el carro escrito en la búsqueda: pide confirmación, para no crear carros por un error de captura. */
-  readonly registrando = signal(false);
+  /** Número escaneado que no existe: espera la confirmación para registrarlo (evita crear carros por un error de captura). */
+  readonly porRegistrar = signal<string | null>(null);
   /** Proceso elegido por quien no tiene uno propio (administrador, almacén). */
   readonly tipoElegido = signal('');
-  /** Proceso del perfil de la sesión; vacío si puede ver todos. */
+  /** Proceso del perfil de la sesión; nulo si puede ver todos. */
   readonly tipoPropio = computed(() => this.auth.permisos()?.tipo ?? null);
+  readonly tipoRegistro = computed(() => this.tipoPropio() ?? (this.tipoElegido() as TipoCarro | ''));
   /** Momento de la última consulta: de aquí sale el "hace cuánto" de cada carro. */
   readonly ahora = signal(Date.now());
 
@@ -176,17 +172,11 @@ export class EntregaComponent implements OnInit {
     const lista = this.enTransito();
     return texto ? lista.filter((carro) => carro.numero.toUpperCase().includes(texto)) : lista;
   });
-  readonly tipoRegistro = computed(() => this.tipoPropio() ?? (this.tipoElegido() as TipoCarro | ''));
-  /** Se ofrece registrar lo escrito cuando no coincide exactamente con un carro de la lista. */
-  readonly puedeRegistrar = computed(() => {
-    const texto = this.busqueda().trim().toUpperCase();
-    return texto !== '' && !this.enTransito().some((carro) => carro.numero.toUpperCase() === texto);
-  });
   readonly mostrados = computed(() => this.visibles().slice(0, LIMITE_LISTA));
 
   constructor() {
     // Listo para escanear apenas se abre la pantalla.
-    afterNextRender(() => this.campoContenedor().nativeElement.focus());
+    afterNextRender(() => this.campoCarro().nativeElement.focus());
   }
 
   ngOnInit(): void {
@@ -196,22 +186,39 @@ export class EntregaComponent implements OnInit {
   /** Con un solo campo, el Enter del lector envía el formulario por sí mismo. */
   enviar(evento: Event): void {
     evento.preventDefault();
-    const codigo = this.codigo.value.trim();
-    if (!codigo) {
-      this.operacion.fallar('Escribe o escanea el código del contenedor elemento.');
+    const numero = this.codigo.value.trim();
+    if (!numero) {
+      this.operacion.fallar('Escribe o escanea el número del carro.');
       return;
     }
+    this.operacion.mensaje.set('');
+    this.operacion.error.set('');
+    this.registro.mensaje.set('');
+    this.porRegistrar.set(null);
 
+    this.carros.buscarPorNumero(numero).subscribe({
+      next: (carro) => this.liberarEscaneado(carro),
+      // Un número que no existe no es un error: es un carro nuevo que se ofrece registrar.
+      error: (fallo) =>
+        fallo instanceof CarroNoExiste
+          ? this.porRegistrar.set(numero)
+          : this.operacion.fallar(mensajeDeApi(fallo, 'No se pudo buscar el carro')),
+    });
+  }
+
+  private liberarEscaneado(carro: Carro): void {
     this.operacion.ejecutar(
-      this.carros.entregarPorContenedor(codigo),
-      (carro) => `Carro ${carro.numero} recibido (contenedor ${codigo}): ya está disponible para POY`,
-      'No se pudo recibir el carro',
-      () => {
-        this.codigo.reset();
-        this.campoContenedor().nativeElement.focus();
-        this.cargarLista();
-      },
+      this.carros.entregar(carro.id),
+      (liberado) => `Carro ${liberado.numero} liberado: ya está disponible para ${ETIQUETAS_TIPO[liberado.tipo]}`,
+      'No se pudo liberar el carro',
+      () => this.alTerminar(),
     );
+  }
+
+  private alTerminar(): void {
+    this.codigo.reset();
+    this.campoCarro().nativeElement.focus();
+    this.cargarLista();
   }
 
   /** Libera el carro elegido en la lista, sin escanear nada. */
@@ -227,17 +234,16 @@ export class EntregaComponent implements OnInit {
     );
   }
 
-  /** Da de alta el carro escrito en la búsqueda: es un carro que regresa vacío y aún no existía en el sistema. */
-  registrar(): void {
-    const numero = this.busqueda().trim();
+  /** Da de alta un carro que regresa vacío y aún no existía en el sistema: queda disponible. */
+  registrar(numero: string): void {
     const tipo = this.tipoPropio() ? undefined : (this.tipoElegido() as TipoCarro);
     this.registro.ejecutar(
       this.carros.registrar(numero, tipo),
       (carro) => `Carro ${carro.numero} registrado: ya está disponible para ${ETIQUETAS_TIPO[carro.tipo]}`,
       'No se pudo registrar el carro',
       () => {
-        this.registrando.set(false);
-        this.busqueda.set('');
+        this.porRegistrar.set(null);
+        this.alTerminar();
       },
     );
   }

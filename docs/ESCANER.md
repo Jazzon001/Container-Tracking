@@ -1,13 +1,13 @@
 # Lector de código de barras
 
-Las pantallas **Cargar**, **Recibir** y **Mantenimiento** están pensadas para un lector que funcione como teclado. No hay controlador ni configuración especial en la aplicación: el lector "escribe" el código en el campo que tiene el foco.
+Las pantallas **Cargar**, **Liberar** y **Mantenimiento** están pensadas para un lector que funcione como teclado. No hay controlador ni configuración especial en la aplicación: el lector "escribe" el código en el campo que tiene el foco.
 
 ## Qué debe hacer el lector
 
 | Ajuste | Valor | Por qué |
 |---|---|---|
 | Modo de conexión | **USB HID Keyboard** (teclado USB) | En modo puerto serie (COM) no escribe en ningún programa |
-| Sufijo | **Enter** al final de cada lectura | Con un solo campo (Recibir), el Enter envía el formulario solo; en Cargar pasa al campo siguiente |
+| Sufijo | **Enter** al final de cada lectura | Con un solo campo (Liberar), el Enter envía el formulario solo; en Cargar pasa al campo siguiente |
 | Idioma del teclado de Windows | El mismo con el que se imprimió el código | Si no coincide, salen letras o símbolos cambiados |
 
 ## Si el lector no escribe
@@ -19,4 +19,4 @@ Las pantallas **Cargar**, **Recibir** y **Mantenimiento** están pensadas para u
 
 ## Sin lector
 
-La pantalla **Recibir** tiene la sección **Liberar por carro**: se busca el carro por su número en la lista de los que están en tránsito y se pulsa *Liberar* (con confirmación). Hace lo mismo que escanear el contenedor elemento.
+La pantalla **Liberar** se maneja escaneando o escribiendo el **número del carro** (no el contenedor elemento). Si el carro aún no existe en el sistema, pide confirmación y lo registra como disponible. Debajo hay también la sección **Liberar por carro**, para elegirlo de la lista de los que están en tránsito.

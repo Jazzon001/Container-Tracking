@@ -84,8 +84,8 @@ describe('App', () => {
   });
 
   describe('navegación según el perfil', () => {
-    const COMPLETO = ['Carros', 'Cargar', 'Recibir', 'Mantenimiento', 'Historial'];
-    const SIN_CARGAR = ['Carros', 'Recibir', 'Mantenimiento', 'Historial'];
+    const COMPLETO = ['Carros', 'Cargar', 'Liberar', 'Mantenimiento', 'Historial'];
+    const SIN_CARGAR = ['Carros', 'Liberar', 'Mantenimiento', 'Historial'];
 
     it.each(['digitador_poy', 'digitador_dty', 'digitador_twt', 'poy', 'dty'] as Rol[])(
       'quien carga ve el menú completo: %s',
@@ -118,7 +118,7 @@ describe('App', () => {
 
     it('Almacén (perfil anterior) ve Carros, Recibir e Historial', async () => {
       await crear(true, 'almacen');
-      expect(enlaces()).toEqual(['Carros', 'Recibir', 'Historial']);
+      expect(enlaces()).toEqual(['Carros', 'Liberar', 'Historial']);
     });
   });
 });

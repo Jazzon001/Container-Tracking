@@ -4,7 +4,7 @@ import { vi } from 'vitest';
 import { Carro } from './carro.model';
 import { signal } from '@angular/core';
 import { AuthService } from './auth.service';
-import { CarrosService, ContenedorNoEncontrado } from './carros.service';
+import { CarroNoExiste, CarrosService } from './carros.service';
 import { EntregaComponent, LIMITE_LISTA } from './entrega.component';
 
 const DISPONIBLE: Carro = {
@@ -27,20 +27,20 @@ const EN_TRANSITO: Carro[] = [
 describe('EntregaComponent', () => {
   let fixture: ComponentFixture<EntregaComponent>;
   let el: HTMLElement;
-  let entregarPorContenedor: ReturnType<typeof vi.fn>;
+  let buscarPorNumero: ReturnType<typeof vi.fn>;
   let listarEnTransito: ReturnType<typeof vi.fn>;
   let entregar: ReturnType<typeof vi.fn>;
   let registrar: ReturnType<typeof vi.fn>;
 
   async function crear(respuesta: unknown = of(DISPONIBLE), lista: unknown = of(EN_TRANSITO), tipoDelPerfil: string | null = 'poy') {
-    entregarPorContenedor = vi.fn().mockReturnValue(respuesta);
+    buscarPorNumero = vi.fn().mockReturnValue(respuesta);
     listarEnTransito = vi.fn().mockReturnValue(lista);
     entregar = vi.fn().mockReturnValue(of({ ...DISPONIBLE, numero: 'P001A' }));
     registrar = vi.fn().mockReturnValue(of({ ...DISPONIBLE, numero: 'P999A' }));
     await TestBed.configureTestingModule({
       imports: [EntregaComponent],
       providers: [
-        { provide: CarrosService, useValue: { entregarPorContenedor, listarEnTransito, entregar, registrar } },
+        { provide: CarrosService, useValue: { buscarPorNumero, listarEnTransito, entregar, registrar } },
         { provide: AuthService, useValue: { permisos: signal({ tipo: tipoDelPerfil }) } },
       ],
     }).compileComponents();
@@ -50,7 +50,7 @@ describe('EntregaComponent', () => {
     el = fixture.nativeElement;
   }
 
-  const campo = () => el.querySelector<HTMLInputElement>('input[name="contenedor"]')!;
+  const campo = () => el.querySelector<HTMLInputElement>('input[name="carro"]')!;
 
   function escribir(valor: string) {
     campo().value = valor;
@@ -63,11 +63,11 @@ describe('EntregaComponent', () => {
     await fixture.whenStable();
   }
 
-  it('el formulario de arriba pide solo el contenedor elemento, no el número del carro', async () => {
+  it('el formulario pide el número del carro, no el contenedor elemento', async () => {
     await crear();
     expect(el.querySelector('form')!.querySelectorAll('input').length).toBe(1);
-    expect(el.querySelector('label')?.textContent).toContain('Contenedor elemento');
-    expect(el.querySelector('input[name="carro"]')).toBeNull();
+    expect(el.querySelector('label')?.textContent).toContain('Número de carro');
+    expect(el.querySelector('form')!.textContent).not.toContain('Contenedor');
   });
 
   it('abre con el cursor en el campo, listo para escanear', async () => {
@@ -75,61 +75,101 @@ describe('EntregaComponent', () => {
     expect(document.activeElement).toBe(campo());
   });
 
-  it('recibe el carro con el contenedor escrito, sin espacios sobrantes', async () => {
+  it('busca el carro por su número (sin espacios sobrantes) y lo libera', async () => {
     await crear();
-    escribir('  100123 ');
+    escribir('  P001A ');
     await enviar();
 
-    expect(entregarPorContenedor).toHaveBeenCalledWith('100123');
+    expect(buscarPorNumero).toHaveBeenCalledWith('P001A');
+    expect(entregar).toHaveBeenCalledWith(DISPONIBLE.id);
   });
 
-  it('confirma con el número del carro que quedó libre, limpia el campo y vuelve a él', async () => {
+  it('confirma con el carro liberado, limpia el campo y vuelve a él', async () => {
     await crear();
-    escribir('100123');
+    escribir('P001A');
     await enviar();
 
-    const mensaje = el.querySelector('[role="status"]')?.textContent;
-    expect(mensaje).toContain('Carro P001A recibido');
-    expect(mensaje).toContain('contenedor 100123');
+    expect(el.querySelector('form [role="status"]')?.textContent).toContain('Carro P001A liberado');
     expect(campo().value).toBe('');
     expect(document.activeElement).toBe(campo());
   });
 
-  it('vacía el campo aunque el escaneo y el envío ocurran sin refrescar la pantalla entre medio', async () => {
-    await crear();
-    escribir('100123');
-    el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
-
-    expect(campo().value).toBe('');
-  });
-
-  it('pide un código si el campo está vacío', async () => {
+  it('pide un número si el campo está vacío', async () => {
     await crear();
     await enviar();
 
-    expect(entregarPorContenedor).not.toHaveBeenCalled();
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain('Escribe o escanea');
+    expect(buscarPorNumero).not.toHaveBeenCalled();
+    expect(el.querySelector('form [role="alert"]')?.textContent).toContain('Escribe o escanea');
   });
 
-  it('muestra el mensaje de la API y conserva lo escrito si no se puede recibir', async () => {
-    const fallo = { status: 409, error: { detail: 'El carro no está en tránsito' } };
-    await crear(throwError(() => fallo));
-    escribir('100123');
+  it('muestra el mensaje de la API y conserva lo escrito si no se puede liberar', async () => {
+    await crear();
+    entregar.mockReturnValue(throwError(() => ({ status: 409, error: { detail: 'El carro no está en tránsito' } })));
+    escribir('P001A');
     await enviar();
 
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain('El carro no está en tránsito');
-    expect(el.querySelector('[role="status"]')).toBeNull();
-    expect(campo().value).toBe('100123');
+    expect(el.querySelector('form [role="alert"]')?.textContent).toContain('El carro no está en tránsito');
+    expect(campo().value).toBe('P001A');
   });
 
-  it('avisa si ningún carro en tránsito lleva ese contenedor', async () => {
-    await crear(throwError(() => new ContenedorNoEncontrado('999999')));
-    escribir('999999');
-    await enviar();
+  describe('carro que aún no está en el sistema', () => {
+    const confirmar = () =>
+      [...el.querySelectorAll<HTMLButtonElement>('.registro button')].find((b) => b.textContent?.includes('Sí, registrar'));
 
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
-      'No hay ningún carro en tránsito con el contenedor elemento 999999',
-    );
+    async function escanearNuevo(tipoDelPerfil: string | null = 'poy') {
+      await crear(throwError(() => new CarroNoExiste('P999A')), of(EN_TRANSITO), tipoDelPerfil);
+      escribir('P999A');
+      await enviar();
+    }
+
+    it('no lo trata como error: ofrece registrarlo y no libera nada todavía', async () => {
+      await escanearNuevo();
+      expect(el.querySelector('form [role="alert"]')).toBeNull();
+      expect(el.querySelector('.registro')?.textContent).toContain('P999A no está en el sistema');
+      expect(registrar).not.toHaveBeenCalled();
+    });
+
+    it('al confirmar lo registra con el proceso del perfil y deja el campo listo', async () => {
+      await escanearNuevo();
+      confirmar()!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(registrar).toHaveBeenCalledWith('P999A', undefined);
+      expect(el.querySelector('.registro')).toBeNull();
+      expect(el.textContent).toContain('Carro P999A registrado');
+      expect(campo().value).toBe('');
+    });
+
+    it('cancelar no registra nada', async () => {
+      await escanearNuevo();
+      [...el.querySelectorAll<HTMLButtonElement>('.registro button')].find((b) => b.textContent?.includes('Cancelar'))!.click();
+      fixture.detectChanges();
+      expect(registrar).not.toHaveBeenCalled();
+      expect(el.querySelector('.registro')).toBeNull();
+    });
+
+    it('quien no tiene proceso propio debe elegirlo antes de registrar', async () => {
+      await escanearNuevo(null);
+      expect(confirmar()!.disabled).toBe(true);
+
+      const proceso = el.querySelector<HTMLSelectElement>('select[name="proceso"]')!;
+      proceso.value = 'dty';
+      proceso.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      confirmar()!.click();
+
+      expect(registrar).toHaveBeenCalledWith('P999A', 'dty');
+    });
+
+    it('muestra el error de la API si no se puede registrar', async () => {
+      await escanearNuevo();
+      registrar.mockReturnValue(throwError(() => ({ status: 403, error: { detail: 'No tienes permiso para esta operación' } })));
+      confirmar()!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(el.querySelector('.registro [role="alert"]')?.textContent).toContain('No tienes permiso');
+    });
   });
 
   describe('liberar por carro, sin escáner', () => {
@@ -246,9 +286,9 @@ describe('EntregaComponent', () => {
     it('si la lista no carga, lo dice y la pantalla sigue sirviendo para escanear', async () => {
       await crear(of(DISPONIBLE), throwError(() => ({ status: 0 })));
       expect(el.querySelector('section [role="alert"]')?.textContent).toContain('No se pudo conectar con el servidor');
-      escribir('100123');
+      escribir('P001A');
       await enviar();
-      expect(entregarPorContenedor).toHaveBeenCalledWith('100123');
+      expect(buscarPorNumero).toHaveBeenCalledWith('P001A');
     });
 
     it('con muchos carros muestra los primeros y pide acotar con la búsqueda', async () => {
@@ -263,63 +303,6 @@ describe('EntregaComponent', () => {
       expect(el.textContent).toContain(`Se muestran los primeros ${LIMITE_LISTA}`);
       buscar('P055');
       expect(filas().length).toBe(1);
-    });
-
-    describe('registrar un carro que aún no está en el sistema', () => {
-      const botonRegistrar = () =>
-        [...el.querySelectorAll<HTMLButtonElement>('.registro button')].find((b) => b.textContent?.includes('Registrar y liberar'));
-      const confirmar = () =>
-        [...el.querySelectorAll<HTMLButtonElement>('.registro button')].find((b) => b.textContent?.includes('Sí, registrar'));
-
-      it('no ofrece registrar mientras no se escribe nada ni cuando el número ya está en la lista', async () => {
-        await crear();
-        expect(el.querySelector('.registro')).toBeNull();
-        buscar('P001A');
-        expect(el.querySelector('.registro')).toBeNull();
-      });
-
-      it('si lo escrito no existe, pide confirmar y lo registra con el proceso del perfil', async () => {
-        await crear();
-        buscar('P999A');
-        botonRegistrar()!.click();
-        fixture.detectChanges();
-        expect(registrar).not.toHaveBeenCalled();
-
-        confirmar()!.click();
-        fixture.detectChanges();
-        await fixture.whenStable();
-
-        expect(registrar).toHaveBeenCalledWith('P999A', undefined);
-        expect(el.querySelector('.por-carro [role="status"]')?.textContent).toContain('Carro P999A registrado');
-      });
-
-      it('quien no tiene proceso propio debe elegirlo antes de registrar', async () => {
-        await crear(of(DISPONIBLE), of(EN_TRANSITO), null);
-        buscar('P999A');
-        expect(botonRegistrar()!.disabled).toBe(true);
-
-        const proceso = el.querySelector<HTMLSelectElement>('select[name="proceso"]')!;
-        proceso.value = 'dty';
-        proceso.dispatchEvent(new Event('change'));
-        fixture.detectChanges();
-        botonRegistrar()!.click();
-        fixture.detectChanges();
-        confirmar()!.click();
-
-        expect(registrar).toHaveBeenCalledWith('P999A', 'dty');
-      });
-
-      it('muestra el error de la API, por ejemplo si el número ya existe', async () => {
-        await crear();
-        registrar.mockReturnValue(throwError(() => ({ status: 409, error: { detail: 'Ya existe un carro con ese número' } })));
-        buscar('P999A');
-        botonRegistrar()!.click();
-        fixture.detectChanges();
-        confirmar()!.click();
-        fixture.detectChanges();
-        await fixture.whenStable();
-        expect(el.querySelector('.por-carro [role="alert"]')?.textContent).toContain('Ya existe un carro');
-      });
     });
   });
 });

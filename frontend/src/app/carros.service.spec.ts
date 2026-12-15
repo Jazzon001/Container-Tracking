@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { API_URL } from './api.config';
 import { Carro } from './carro.model';
-import { CarroNoExiste, CarrosService, ContenedorNoEncontrado } from './carros.service';
+import { CarroNoExiste, CarrosService } from './carros.service';
 
 const CARRO: Carro = {
   id: 7,
@@ -158,56 +158,6 @@ describe('CarrosService', () => {
       const con = http.expectOne('http://api.test/carros/registro');
       expect(con.request.body).toEqual({ numero: 'P-2', tipo: 'dty' });
       con.flush(CARRO);
-    });
-  });
-
-  describe('entregarPorContenedor', () => {
-    const EN_TRANSITO: Carro = { ...CARRO, estado: 'en_transito', contenedor_elemento: '100123' };
-
-    it('busca el carro por el contenedor elemento que lleva y luego lo entrega', () => {
-      let resultado: Carro | undefined;
-      servicio.entregarPorContenedor('100123').subscribe((carro) => (resultado = carro));
-
-      http.expectOne('http://api.test/carros?contenedor_elemento=100123').flush([EN_TRANSITO]);
-
-      const entrega = http.expectOne('http://api.test/carros/7/entrega');
-      expect(entrega.request.method).toBe('POST');
-      entrega.flush(CARRO);
-
-      expect(resultado?.estado).toBe('disponible');
-    });
-
-    it('no busca por el número del carro', () => {
-      servicio.entregarPorContenedor('100123').subscribe();
-
-      const busqueda = http.expectOne('http://api.test/carros?contenedor_elemento=100123');
-      expect(busqueda.request.params.get('contenedor_elemento')).toBe('100123');
-      expect(busqueda.request.params.has('numero')).toBe(false);
-      busqueda.flush([EN_TRANSITO]);
-      http.expectOne('http://api.test/carros/7/entrega').flush(CARRO);
-    });
-
-    it('falla con ContenedorNoEncontrado y no entrega nada si ningún carro lo lleva', () => {
-      let error: unknown;
-      servicio.entregarPorContenedor('999999').subscribe({ error: (e) => (error = e) });
-
-      http.expectOne('http://api.test/carros?contenedor_elemento=999999').flush([]);
-
-      expect(error).toBeInstanceOf(ContenedorNoEncontrado);
-      expect((error as Error).message).toBe(
-        'No hay ningún carro en tránsito con el contenedor elemento 999999',
-      );
-      http.expectNone('http://api.test/carros/7/entrega');
-    });
-
-    it('deja pasar el error de la API', () => {
-      let estado = 0;
-      servicio.entregarPorContenedor('100123').subscribe({ error: (e) => (estado = e.status) });
-
-      http.expectOne('http://api.test/carros?contenedor_elemento=100123').flush([EN_TRANSITO]);
-      http.expectOne('http://api.test/carros/7/entrega').flush({}, { status: 409, statusText: 'Conflict' });
-
-      expect(estado).toBe(409);
     });
   });
 });

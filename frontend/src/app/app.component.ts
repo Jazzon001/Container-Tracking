@@ -13,7 +13,7 @@ import { ConexionService } from './conexion.service';
         <nav aria-label="Principal">
           <a routerLink="/carros" routerLinkActive="activa">Carros</a>
           @if (auth.puede('cargar')) { <a routerLink="/carga" routerLinkActive="activa">Cargar</a> }
-          @if (auth.puede('liberar')) { <a routerLink="/entrega" routerLinkActive="activa">Recibir</a> }
+          @if (auth.puede('liberar')) { <a routerLink="/entrega" routerLinkActive="activa">Liberar</a> }
           @if (auth.puede('mantener')) { <a routerLink="/mantenimiento" routerLinkActive="activa">Mantenimiento</a> }
           <a routerLink="/historial" routerLinkActive="activa">Historial</a>
           @if (auth.puede('reportes')) { <a routerLink="/reporte" routerLinkActive="activa">Reporte</a> }

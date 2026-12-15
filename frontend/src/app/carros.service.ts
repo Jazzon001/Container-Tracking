@@ -11,13 +11,6 @@ export class CarroNoExiste extends Error {
   }
 }
 
-/** Ningún carro en tránsito lleva ese contenedor elemento. */
-export class ContenedorNoEncontrado extends Error {
-  constructor(contenedorElemento: string) {
-    super(`No hay ningún carro en tránsito con el contenedor elemento ${contenedorElemento}`);
-  }
-}
-
 @Injectable({ providedIn: 'root' })
 export class CarrosService {
   private readonly http = inject(HttpClient);
@@ -49,19 +42,6 @@ export class CarrosService {
           contenedor_elemento: contenedorElemento,
         }),
       ),
-    );
-  }
-
-  /**
-   * Almacén recibe un carro vacío. Se identifica por el contenedor elemento que llevaba,
-   * que es lo que lo hace único mientras está en tránsito. Queda disponible para POY.
-   */
-  entregarPorContenedor(contenedorElemento: string): Observable<Carro> {
-    return this.buscarUno(
-      { contenedor_elemento: contenedorElemento },
-      new ContenedorNoEncontrado(contenedorElemento),
-    ).pipe(
-      switchMap((carro) => this.entregar(carro.id)),
     );
   }
 
