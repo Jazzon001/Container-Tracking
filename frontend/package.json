@@ -4,7 +4,7 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build && node tools/crear-login-estatico.mjs",
+    "build": "ng build && node tools/crear-login-estatico.mjs && node tools/crear-version.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "test:ci": "ng test --no-watch --coverage --coverage-reporters=lcov --coverage-reporters=text-summary"

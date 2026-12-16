@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { App } from './app.component';
+import { ActualizacionService } from './actualizacion.service';
 import { AuthService, Rol } from './auth.service';
 import { Accion, PERMISOS } from './perfiles';
 
@@ -11,9 +12,13 @@ describe('App', () => {
   let el: HTMLElement;
   let logout: ReturnType<typeof vi.fn>;
   let navegar: ReturnType<typeof vi.fn>;
+  let hayVersionNueva: ReturnType<typeof signal<boolean>>;
+  let recargar: ReturnType<typeof vi.fn>;
 
   async function crear(autenticado: boolean, rol: Rol | null = null) {
     logout = vi.fn();
+    hayVersionNueva = signal(false);
+    recargar = vi.fn();
     const auth = {
       autenticado: signal(autenticado),
       logout,
@@ -21,7 +26,11 @@ describe('App', () => {
     };
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([]), { provide: AuthService, useValue: auth }],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: auth },
+        { provide: ActualizacionService, useValue: { hayVersionNueva, iniciar: vi.fn(), recargar } },
+      ],
     }).compileComponents();
     navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true) as never;
     fixture = TestBed.createComponent(App);
@@ -60,6 +69,30 @@ describe('App', () => {
 
     expect(logout).toHaveBeenCalled();
     expect(navegar).toHaveBeenCalledWith('/login');
+  });
+
+  describe('aviso de versión nueva', () => {
+    const aviso = () => el.querySelector('.aviso-version');
+
+    it('empieza a revisar si hay versión nueva al abrir', async () => {
+      await crear(true, 'poy');
+      expect(TestBed.inject(ActualizacionService).iniciar).toHaveBeenCalled();
+    });
+
+    it('no muestra nada si no hay versión nueva', async () => {
+      await crear(true, 'poy');
+      expect(aviso()).toBeNull();
+    });
+
+    it('muestra el botón Actualizar cuando hay una versión nueva, también sin sesión', async () => {
+      await crear(false);
+      hayVersionNueva.set(true);
+      fixture.detectChanges();
+
+      expect(aviso()?.textContent).toContain('versión nueva');
+      aviso()!.querySelector<HTMLButtonElement>('button')!.click();
+      expect(recargar).toHaveBeenCalled();
+    });
   });
 
   describe('aviso de falta de conexión', () => {
@@ -134,7 +167,11 @@ describe('App', () => {
     it('no repite el botón Iniciar sesión', async () => {
       await TestBed.configureTestingModule({
         imports: [App],
-        providers: [provideRouter([{ path: 'login', children: [] }]), { provide: AuthService, useValue: { autenticado: signal(false), puede: () => false } }],
+        providers: [
+          provideRouter([{ path: 'login', children: [] }]),
+          { provide: AuthService, useValue: { autenticado: signal(false), puede: () => false } },
+          { provide: ActualizacionService, useValue: { hayVersionNueva: signal(false), iniciar: vi.fn(), recargar: vi.fn() } },
+        ],
       }).compileComponents();
       const f = TestBed.createComponent(App);
       f.detectChanges();

@@ -47,6 +47,7 @@ self.addEventListener('fetch', (evento) => {
   const esDatosDeLaApi =
     url.origin === ORIGEN_API && RUTAS_DE_DATOS.some((ruta) => url.pathname.startsWith(ruta));
   const esDelSitio = url.origin === self.location.origin;
+  if (esDelSitio && url.pathname === '/version.json') return; // siempre a la red: es lo que avisa de versiones nuevas
   if (!esDatosDeLaApi && !esDelSitio) return; // lo de terceros se deja al navegador
 
   evento.respondWith(redPrimero(peticion, esDatosDeLaApi ? CACHE_DATOS : CACHE_APLICACION));

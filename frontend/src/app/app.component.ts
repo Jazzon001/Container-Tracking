@@ -2,6 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
+import { ActualizacionService } from './actualizacion.service';
 import { AuthService } from './auth.service';
 import { ConexionService } from './conexion.service';
 
@@ -9,6 +10,12 @@ import { ConexionService } from './conexion.service';
   selector: 'app-root',
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
   template: `
+    @if (actualizacion.hayVersionNueva()) {
+      <p class="aviso-version" role="status">
+        Hay una versión nueva de la aplicación.
+        <button type="button" (click)="actualizacion.recargar()">Actualizar</button>
+      </p>
+    }
     @if (!auth.autenticado() && !enLogin()) {
       <header class="barra">
         <span class="marca">Container Tracking</span>
@@ -43,6 +50,13 @@ import { ConexionService } from './conexion.service';
       padding: 0.5rem 1rem;
       background: var(--color-superficie); border-bottom: 1px solid var(--color-borde);
     }
+    .aviso-version {
+      position: fixed; right: 0; bottom: 0; left: 0; z-index: 2;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.75rem;
+      margin: 0; padding: 0.5rem 1rem; font-weight: 600;
+      color: var(--color-sobre-primario); background: var(--color-primario);
+    }
+    .aviso-version button { min-height: 2.25rem; color: var(--color-texto); background: var(--color-superficie); border: 1px solid var(--color-borde); }
     .marca { font-weight: 700; letter-spacing: 0.02em; }
     .boton-sesion {
       display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem;
@@ -68,6 +82,7 @@ import { ConexionService } from './conexion.service';
 export class App {
   protected readonly auth = inject(AuthService);
   protected readonly conexion = inject(ConexionService);
+  protected readonly actualizacion = inject(ActualizacionService);
   private readonly router = inject(Router);
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -78,6 +93,10 @@ export class App {
   );
   /** En la pantalla de inicio de sesión no tiene sentido el botón «Iniciar sesión». */
   protected readonly enLogin = computed(() => this.url().startsWith('/login'));
+
+  constructor() {
+    this.actualizacion.iniciar();
+  }
 
   salir(): void {
     this.auth.logout();
