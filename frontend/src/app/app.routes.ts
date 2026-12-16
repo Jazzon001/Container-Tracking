@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { authGuard, permisoGuard } from './auth.guard';
 import { CargaComponent } from './carga.component';
 import { CarrosComponent } from './carros.component';
+import { PanelComponent } from './panel.component';
 import { EntregaComponent } from './entrega.component';
 import { HistorialComponent } from './historial.component';
 import { LoginComponent } from './login.component';
@@ -20,6 +21,6 @@ export const routes: Routes = [
   },
   { path: 'historial', component: HistorialComponent, canActivate: [authGuard] },
   { path: 'reporte', component: ReporteComponent, canActivate: [authGuard, permisoGuard('reportes')] },
-  // Sin sesión: cualquiera puede consultar los carros (solo lectura). Operar exige iniciar sesión.
-  { path: '', component: CarrosComponent, pathMatch: 'full' },
+  // Sin sesión: cualquiera puede consultar el estado de los carros (solo lectura). Operar exige iniciar sesión.
+  { path: '', component: PanelComponent, pathMatch: 'full' },
 ];

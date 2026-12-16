@@ -41,7 +41,7 @@ import { ConexionService } from './conexion.service';
         Sin conexión: verás los últimos datos guardados y no podrás registrar operaciones hasta recuperarla.
       </p>
     }
-    <main><router-outlet /></main>
+    <main [class.ancho]="enInicio()"><router-outlet /></main>
   `,
   styles: `
     .barra {
@@ -73,6 +73,7 @@ import { ConexionService } from './conexion.service';
     nav a.activa { border-bottom-color: var(--color-primario); font-weight: 700; }
     @media (max-width: 30rem) { nav { order: 3; width: 100%; } }
     main { max-width: 40rem; margin: 0 auto; padding: 1rem; }
+    main.ancho { max-width: 68rem; }
     .sin-conexion {
       margin: 0; padding: 0.5rem 1rem; text-align: center; font-weight: 500;
       color: var(--en-mantenimiento-texto); background: var(--en-mantenimiento-fondo);
@@ -93,6 +94,8 @@ export class App {
   );
   /** En la pantalla de inicio de sesión no tiene sentido el botón «Iniciar sesión». */
   protected readonly enLogin = computed(() => this.url().startsWith('/login'));
+  /** La pantalla pública de inicio usa más ancho que las de operación. */
+  protected readonly enInicio = computed(() => this.url().split(/[?#]/)[0] === '/');
 
   constructor() {
     this.actualizacion.iniciar();
