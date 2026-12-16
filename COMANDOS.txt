@@ -1,0 +1,158 @@
+COMANDOS DEL PROYECTO — Container Tracking
+==========================================
+Para abrir, copiar y pegar en PowerShell. Cada comando dice desde qué carpeta se corre.
+IMPORTANTE: este archivo NO debe llevar contraseñas ni cadenas de conexión reales.
+Todo lo que está en MAYÚSCULAS es un marcador que tú reemplazas.
+
+
+--------------------------------------------------------------------
+1. ENTORNO (backend)
+--------------------------------------------------------------------
+# Entrar al entorno virtual (desde backend)
+cd backend
+.venv\Scripts\Activate.ps1
+
+# Instalar dependencias del backend (desde backend, con el entorno activo)
+python -m pip install -r requirements-dev.txt
+
+# Instalar dependencias del frontend (desde frontend)
+npm install
+# Instalación exacta como en el CI (sin ejecutar scripts de paquetes)
+npm ci --ignore-scripts
+
+
+--------------------------------------------------------------------
+2. ARRANCAR LA APLICACIÓN EN LOCAL
+--------------------------------------------------------------------
+# API (desde backend, con el entorno activo). Usa backend\.env
+python -m uvicorn app.main:app --reload --env-file .env
+# Comprobar que responde: http://localhost:8000/health   Documentación: http://localhost:8000/docs
+
+# Frontend (desde frontend). Abre http://localhost:4200
+npm start
+
+# Compilar el frontend para producción (desde frontend)
+npm run build
+
+
+--------------------------------------------------------------------
+3. PRUEBAS
+--------------------------------------------------------------------
+# Backend con cobertura (desde backend, entorno activo; define JWT_SECRET si no usas .env)
+$env:JWT_SECRET = 'prueba'
+python -m pytest --cov=app --cov-report=term-missing
+
+# Backend: solo un archivo, o solo las que contienen un texto
+python -m pytest test/test_entrega.py
+python -m pytest -k "registro"
+
+# Backend: contar cuántas pruebas hay, sin correrlas
+python -m pytest --collect-only -q
+
+# Frontend (desde frontend)
+npx ng test --no-watch
+# Frontend con cobertura, como en el CI
+npm run test:ci
+
+
+--------------------------------------------------------------------
+4. USUARIOS Y DATOS (desde backend, entorno activo)
+--------------------------------------------------------------------
+# Crear un usuario (la contraseña se pide por teclado). Roles: admin, digitador_poy,
+# intermedio_poy, empacador_poy, digitador_dty, empacador_dty, twisting,
+# digitador_twt, empacador_twt, almacen
+python -m scripts.crear_usuario USUARIO ROL
+
+# Importar carros desde el Excel de NOW: primero revisar (no guarda) y luego guardar
+python -m scripts.importar_carros ..\datos\Carros.xlsx
+python -m scripts.importar_carros ..\datos\Carros.xlsx --guardar
+
+# Reporte de carros desde el Excel de movimientos (lee datos\movimientos_now.xlsx)
+python -m scripts.reporte_carros
+
+# Exportar el modelo de datos a JSON (docs\modelo-de-datos.json)
+python -m scripts.exportar_modelo
+
+# Exportar el esquema REAL de la base de datos (docs\db-export.json); pide DATABASE_URL
+python -m scripts.exportar_bd
+
+
+--------------------------------------------------------------------
+5. DEJAR EL INVENTARIO EN CERO (día de arranque)  *** BORRA DATOS ***
+--------------------------------------------------------------------
+# Siempre primero la vista previa: muestra cuántos carros, cargas y mantenimientos borraría
+python -m scripts.reiniciar_inventario
+
+# Borrar de verdad (NO se puede deshacer). Los usuarios no se tocan.
+python -m scripts.reiniciar_inventario --confirmar
+
+
+--------------------------------------------------------------------
+6. APUNTAR A LA BASE DE PRODUCCIÓN (SUPABASE) SOLO EN TU TERMINAL
+--------------------------------------------------------------------
+# Define la variable con comillas simples. Cambia los marcadores. NUNCA pegues la cadena real
+# en el chat, en un archivo del repo ni en capturas.
+$env:DATABASE_URL = 'postgresql://postgres.PROYECTO:CLAVE@HOST:5432/postgres'
+
+# Comprobar que quedó completa (debe medir unos 90 o más; NO imprime la contraseña)
+"largo: " + $env:DATABASE_URL.Length
+$env:DATABASE_URL.Substring(0, 13)
+
+# Quitar la variable cuando termines (o cierra la terminal)
+Remove-Item Env:DATABASE_URL
+# Regla: antes de cualquier script que modifique datos, correr primero su vista previa.
+
+
+--------------------------------------------------------------------
+7. MIGRACIONES DE LA BASE (desde backend, entorno activo)
+--------------------------------------------------------------------
+# Las migraciones se aplican solas al arrancar la API. Para verlas o manejarlas a mano:
+alembic current
+alembic history
+alembic upgrade head
+# Crear una migración nueva a partir de los cambios en los modelos
+alembic revision --autogenerate -m "DESCRIPCION"
+
+
+--------------------------------------------------------------------
+8. GIT (los commits y el push los haces tú)
+--------------------------------------------------------------------
+# Solo lectura: ver estado, cambios y últimos commits
+git status
+git diff
+git log --oneline -10
+
+# Flujo normal: agregar, commit con Conventional Commits, subir
+git add RUTA
+git commit -m "feat: DESCRIPCION"
+git push
+# Tipos de commit: feat (nueva función), fix (arreglo), docs, refactor, test, chore
+
+# Flujo con rama y Pull Request (rama nueva -> PR en GitHub -> merge -> volver a main)
+git switch -c TIPO/NOMBRE-DE-LA-RAMA
+git push -u origin TIPO/NOMBRE-DE-LA-RAMA
+git switch main
+git pull
+
+# Deshacer cosas locales (cuidado: descartar cambios no se recupera)
+git restore --staged RUTA        # quita un archivo de lo que se iba a commitear
+git restore RUTA                 # descarta los cambios locales de un archivo
+
+
+--------------------------------------------------------------------
+9. DESPLIEGUE Y REVISIÓN
+--------------------------------------------------------------------
+# Tras un push a main, el CI corre solo en GitHub (pestaña Actions): backend, frontend y Sonar.
+# Vercel (frontend) y Render (API) se actualizan solos con main.
+# Si la pantalla muestra una versión vieja, recargar sin caché: Ctrl+F5
+# La API gratuita de Render se duerme; la primera petición tarda unos segundos en despertarla.
+# Comprobar la API en producción: abrir la URL de Render + /health
+
+
+--------------------------------------------------------------------
+10. LIMPIEZA ÚTIL
+--------------------------------------------------------------------
+# Borrar el archivo suelto "cls" de la raíz (si existe)
+Remove-Item cls
+# Ver qué archivos están sin seguimiento o ignorados
+git status --ignored
