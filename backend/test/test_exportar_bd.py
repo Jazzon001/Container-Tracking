@@ -66,7 +66,7 @@ class TestFormato:
 class TestContenido:
     def test_incluye_todas_las_tablas_de_la_base(self, exportacion):
         nombres = {t["nombre"] for t in exportacion["tablas"]}
-        assert nombres == {"alembic_version", "carros", "cargas", "mantenimientos", "usuarios"}
+        assert nombres == {"alembic_version", "carros", "cargas", "catalogo_carros", "mantenimientos", "usuarios"}
 
     def test_cuenta_las_filas_reales_de_cada_tabla(self, exportacion):
         assert tabla(exportacion, "carros")["filas"] == 2
@@ -89,7 +89,7 @@ class TestContenido:
 class TestResumen:
     def test_calcula_los_numeros_que_pide_el_formulario(self, exportacion):
         datos = resumen(exportacion)
-        assert datos["tablas"] == 5
+        assert datos["tablas"] == 6
         assert datos["relaciones"] == 2
         assert datos["tabla_con_mas_filas"] == "carros"
 

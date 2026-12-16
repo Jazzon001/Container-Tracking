@@ -4,10 +4,11 @@ import { mensajeDeApi } from './api-error';
 import { HistorialService, LIMITE_HISTORIAL } from './historial.service';
 import { RegistroCarga } from './registro-carga.model';
 import { duracion } from './tiempo';
+import { MayusculasDirective } from './mayusculas.directive';
 
 @Component({
   selector: 'app-historial',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, MayusculasDirective],
   template: `
     <h1>Historial de cargas</h1>
     <p class="ayuda">Cada viaje de un carro: qué contenedor elemento llevaba y cuánto tardó en volver.</p>
@@ -15,11 +16,11 @@ import { duracion } from './tiempo';
     <form (submit)="buscar($event)">
       <label>
         Carro
-        <input name="numero" autocomplete="off" autocapitalize="characters" [formControl]="numero" />
+        <input mayusculas name="numero" autocomplete="off" autocapitalize="characters" [formControl]="numero" />
       </label>
       <label>
         Contenedor elemento
-        <input name="contenedor" autocomplete="off" [formControl]="contenedor" />
+        <input mayusculas name="contenedor" autocomplete="off" [formControl]="contenedor" />
       </label>
       <button type="submit">Buscar</button>
     </form>

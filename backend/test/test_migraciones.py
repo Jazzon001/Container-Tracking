@@ -10,7 +10,7 @@ from sqlalchemy import create_engine, inspect
 from app.database import Base
 from app.migraciones import aplicar_migraciones, configuracion_alembic
 
-TABLAS_DEL_SISTEMA = {"carros", "cargas", "mantenimientos", "usuarios"}
+TABLAS_DEL_SISTEMA = {"carros", "cargas", "mantenimientos", "usuarios", "catalogo_carros"}
 
 
 @pytest.fixture
@@ -94,7 +94,13 @@ def test_la_migracion_de_seguridad_no_hace_nada_en_sqlite(url, motor):
 def test_la_migracion_de_seguridad_se_puede_revertir_en_sqlite(url, motor):
     aplicar_migraciones(url)
     command.downgrade(configuracion_alembic(url), "0002")
-    assert tablas(motor) == TABLAS_DEL_SISTEMA
+    assert tablas(motor) == TABLAS_DEL_SISTEMA - {"catalogo_carros"}
+
+
+def test_la_migracion_del_catalogo_se_puede_revertir(url, motor):
+    aplicar_migraciones(url)
+    command.downgrade(configuracion_alembic(url), "0004")
+    assert "catalogo_carros" not in tablas(motor)
 
 
 def test_la_migracion_del_historial_conserva_los_carros_que_ya_iban_en_transito(url, motor):
@@ -149,3 +155,11 @@ def test_una_base_ya_con_datos_conserva_sus_registros(url, motor):
 
     with motor.connect() as conexion:
         assert conexion.exec_driver_sql("SELECT numero FROM carros").scalars().all() == ["C-001"]
+
+
+def test_la_migracion_del_catalogo_activa_rls_y_niega_el_acceso_en_postgresql():
+    sql = sql_de_postgresql("0004", "0005")
+
+    assert "ALTER TABLE catalogo_carros ENABLE ROW LEVEL SECURITY" in sql
+    assert "CREATE POLICY catalogo_carros_sin_acceso_directo ON catalogo_carros FOR ALL USING (false)" in sql
+    assert "WITH CHECK (false)" in sql

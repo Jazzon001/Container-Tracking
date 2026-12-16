@@ -1,11 +1,13 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { mensajeDeApi } from './api-error';
 import { DescargaService } from './descarga.service';
+import { MayusculasDirective } from './mayusculas.directive';
 import { FilaCarroReporte, ReporteCarros } from './reporte.model';
 import { ReporteService } from './reporte.service';
 
 @Component({
   selector: 'app-reporte',
+  imports: [MayusculasDirective],
   template: `
     <h1>Reporte de carros</h1>
     <p class="ayuda">
@@ -72,7 +74,7 @@ import { ReporteService } from './reporte.service';
       <p class="ayuda">Cada carro se parte en un lado A y un lado B. Aquí ves el último contenedor elemento de cada lado; el Excel trae una fila por contenedor elemento, con la etapa en que está y las horas en cada una. "En este sistema" es el último contenedor del carro que se cargó en la aplicación.</p>
       <label>
         Buscar carro
-        <input type="search" name="buscar" autocomplete="off" autocapitalize="characters" #caja [value]="busqueda()" (input)="busqueda.set(caja.value)" />
+        <input mayusculas type="search" name="buscar" autocomplete="off" autocapitalize="characters" #caja [value]="busqueda()" (input)="busqueda.set(caja.value)" />
       </label>
       <p class="detalle">{{ visibles().length }} de {{ datos.carros.length }} carros (lados)</p>
       <div class="tabla">

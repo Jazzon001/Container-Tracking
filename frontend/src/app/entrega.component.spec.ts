@@ -2,8 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { Carro } from './carro.model';
-import { signal } from '@angular/core';
-import { AuthService } from './auth.service';
 import { CarroNoExiste, CarrosService } from './carros.service';
 import { EntregaComponent, LIMITE_LISTA } from './entrega.component';
 
@@ -32,7 +30,7 @@ describe('EntregaComponent', () => {
   let entregar: ReturnType<typeof vi.fn>;
   let registrar: ReturnType<typeof vi.fn>;
 
-  async function crear(respuesta: unknown = of(EN_TRANSITO[0]), lista: unknown = of(EN_TRANSITO), tipoDelPerfil: string | null = 'poy') {
+  async function crear(respuesta: unknown = of(EN_TRANSITO[0]), lista: unknown = of(EN_TRANSITO)) {
     buscarPorNumero = vi.fn().mockReturnValue(respuesta);
     listarEnTransito = vi.fn().mockReturnValue(lista);
     entregar = vi.fn().mockReturnValue(of({ ...DISPONIBLE, numero: 'P001A' }));
@@ -41,7 +39,6 @@ describe('EntregaComponent', () => {
       imports: [EntregaComponent],
       providers: [
         { provide: CarrosService, useValue: { buscarPorNumero, listarEnTransito, entregar, registrar } },
-        { provide: AuthService, useValue: { permisos: signal({ tipo: tipoDelPerfil }) } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(EntregaComponent);
@@ -68,6 +65,12 @@ describe('EntregaComponent', () => {
     expect(el.querySelector('form')!.querySelectorAll('input').length).toBe(1);
     expect(el.querySelector('label')?.textContent).toContain('Número de carro');
     expect(el.querySelector('form')!.textContent).not.toContain('Contenedor');
+  });
+
+  it('el número se escribe en mayúsculas', async () => {
+    await crear();
+    escribir('p001a');
+    expect(campo().value).toBe('P001A');
   });
 
   it('abre con el cursor en el campo, listo para escanear', async () => {
@@ -138,8 +141,8 @@ describe('EntregaComponent', () => {
     const confirmar = () =>
       [...el.querySelectorAll<HTMLButtonElement>('.registro button')].find((b) => b.textContent?.includes('Sí, registrar'));
 
-    async function escanearNuevo(tipoDelPerfil: string | null = 'poy') {
-      await crear(throwError(() => new CarroNoExiste('P999A')), of(EN_TRANSITO), tipoDelPerfil);
+    async function escanearNuevo() {
+      await crear(throwError(() => new CarroNoExiste('P999A')), of(EN_TRANSITO));
       escribir('P999A');
       await enviar();
     }
@@ -171,8 +174,20 @@ describe('EntregaComponent', () => {
       expect(el.querySelector('.registro')).toBeNull();
     });
 
-    it('quien no tiene proceso propio debe elegirlo antes de registrar', async () => {
-      await escanearNuevo(null);
+    it('no pregunta el proceso mientras el servidor sepa cuál es (catálogo o perfil)', async () => {
+      await escanearNuevo();
+      expect(el.querySelector('select[name="proceso"]')).toBeNull();
+    });
+
+    it('si el servidor no lo sabe (422), pregunta el proceso y registra con el elegido', async () => {
+      await escanearNuevo();
+      registrar.mockReturnValueOnce(throwError(() => ({ status: 422, error: { detail: 'Este carro no está en el catálogo' } })));
+      confirmar()!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(registrar).toHaveBeenCalledWith('P999A', undefined);
+      expect(el.querySelector('.registro')?.textContent).toContain('No está en el catálogo de NOW');
       expect(confirmar()!.disabled).toBe(true);
 
       const proceso = el.querySelector<HTMLSelectElement>('select[name="proceso"]')!;
@@ -181,7 +196,7 @@ describe('EntregaComponent', () => {
       fixture.detectChanges();
       confirmar()!.click();
 
-      expect(registrar).toHaveBeenCalledWith('P999A', 'dty');
+      expect(registrar).toHaveBeenLastCalledWith('P999A', 'dty');
     });
 
     it('muestra el error de la API si no se puede registrar', async () => {

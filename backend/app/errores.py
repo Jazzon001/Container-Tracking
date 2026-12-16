@@ -36,7 +36,7 @@ class ProcesoRequerido(ErrorDeNegocio):
     codigo_http = 422
 
     def __init__(self) -> None:
-        super().__init__("Indica el proceso (poy, dty o twisting) del carro")
+        super().__init__("Este carro no está en el catálogo: indica su proceso (poy, dty o twisting)")
 
 
 class ContenedorEnUso(ErrorDeNegocio):

@@ -14,9 +14,12 @@ def _como_utc(fecha: datetime) -> datetime:
 
 FechaUTC = Annotated[datetime, AfterValidator(_como_utc)]
 
-# Un solo lugar define cómo se validan los códigos escritos o escaneados:
-# se recortan espacios y no pueden quedar vacíos.
-Codigo = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
+# Un solo lugar define cómo se validan los códigos escritos o escaneados (carros y contenedores):
+# se recortan espacios, no pueden quedar vacíos y se guardan siempre en mayúsculas.
+Codigo = Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, min_length=1, max_length=50)]
+
+# El nombre de usuario NO se pasa a mayúsculas: los usuarios ya creados deben seguir entrando.
+NombreUsuario = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 
 # Las contraseñas no se recortan: los espacios pueden ser parte de ellas.
 Password = Annotated[str, StringConstraints(min_length=8, max_length=128)]
@@ -115,7 +118,7 @@ class ReporteOut(BaseModel):
 
 
 class LoginIn(BaseModel):
-    username: Codigo
+    username: NombreUsuario
     password: str
 
 
@@ -128,7 +131,7 @@ class TokenOut(BaseModel):
 
 
 class UsuarioCreate(BaseModel):
-    username: Codigo
+    username: NombreUsuario
     password: Password
     rol: Rol
 

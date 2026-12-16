@@ -7,6 +7,7 @@ from app.errores import ProcesoRequerido, SinPermiso
 from app.models import Carro, EstadoCarro, Rol, TipoCarro, Usuario
 from app.schemas import CargaCarro, CarroCreate, CarroOut, CarroRegistro
 from app.services import carros as servicio
+from app.services import catalogo as servicio_catalogo
 
 # Consultar carros: cualquier usuario con sesión iniciada, pero solo los de su proceso.
 # Cada operación que cambia datos exige además un permiso (ver app/permisos.py).
@@ -35,7 +36,8 @@ def registrar_carro(
     """Un carro que regresa vacío y todavía no existe en el sistema se da de alta ya disponible
     (equivale a liberarlo). Cada perfil solo puede registrar carros de su proceso."""
     permisos = permisos_de(usuario)
-    tipo = datos.tipo or permisos.tipo
+    # El catálogo (Excel de NOW) manda; si el carro no está, vale lo indicado o el proceso del perfil.
+    tipo = servicio_catalogo.tipo_en_catalogo(db, datos.numero) or datos.tipo or permisos.tipo
     if tipo is None:
         raise ProcesoRequerido()
     if not permisos.ve(tipo):

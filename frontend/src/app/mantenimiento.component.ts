@@ -5,10 +5,11 @@ import { CarrosService } from './carros.service';
 import { MantenimientoService } from './mantenimiento.service';
 import { Operacion } from './operacion';
 import { hace } from './tiempo';
+import { MayusculasDirective } from './mayusculas.directive';
 
 @Component({
   selector: 'app-mantenimiento',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, MayusculasDirective],
   template: `
     <h1>Mantenimiento</h1>
     <p class="ayuda">Escanea o escribe el número del carro que entra a mantenimiento.</p>
@@ -17,6 +18,7 @@ import { hace } from './tiempo';
       <label>
         Carro
         <input
+          mayusculas
           #carro
           name="carro"
           autocomplete="off"

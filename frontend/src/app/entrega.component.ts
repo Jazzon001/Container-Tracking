@@ -1,18 +1,19 @@
 import { Component, ElementRef, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { mensajeDeApi } from './api-error';
-import { AuthService } from './auth.service';
+import { tap } from 'rxjs';
 import { Carro, ETIQUETAS_TIPO, TIPOS, TipoCarro } from './carro.model';
 import { CarroNoExiste, CarrosService } from './carros.service';
 import { Operacion } from './operacion';
 import { hace } from './tiempo';
+import { MayusculasDirective } from './mayusculas.directive';
 
 /** Cuántos carros se muestran a la vez: con más, la búsqueda sirve para acotar. */
 export const LIMITE_LISTA = 50;
 
 @Component({
   selector: 'app-entrega',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, MayusculasDirective],
   template: `
     <h1>Liberar carro</h1>
     <p class="ayuda">
@@ -24,6 +25,7 @@ export const LIMITE_LISTA = 50;
       <label>
         Número de carro
         <input
+          mayusculas
           #carro
           name="carro"
           autocomplete="off"
@@ -40,7 +42,8 @@ export const LIMITE_LISTA = 50;
     @if (porRegistrar(); as numero) {
       <div class="registro" role="group" aria-label="Registrar carro nuevo">
         <p class="detalle">El carro {{ numero }} no está en el sistema. Se registrará como disponible.</p>
-        @if (!tipoPropio()) {
+        @if (pideProceso()) {
+          <p class="detalle">No está en el catálogo de NOW: indica de qué proceso es.</p>
           <label>
             Proceso del carro
             <select name="proceso" #proceso (change)="tipoElegido.set(proceso.value)">
@@ -51,7 +54,7 @@ export const LIMITE_LISTA = 50;
         }
         <div class="confirmar">
           <span>¿Registrar {{ numero }}?</span>
-          <button type="button" [disabled]="registro.enviando() || !tipoRegistro()" (click)="registrar(numero)">Sí, registrar</button>
+          <button type="button" [disabled]="registro.enviando() || (pideProceso() && !tipoElegido())" (click)="registrar(numero)">Sí, registrar</button>
           <button type="button" class="secundario" (click)="porRegistrar.set(null)">Cancelar</button>
         </div>
         @if (registro.error()) { <p role="alert">{{ registro.error() }}</p> }
@@ -68,6 +71,7 @@ export const LIMITE_LISTA = 50;
       <label>
         Buscar carro
         <input
+          mayusculas
           type="search"
           name="buscar"
           autocomplete="off"
@@ -136,7 +140,6 @@ export const LIMITE_LISTA = 50;
 })
 export class EntregaComponent implements OnInit {
   private readonly carros = inject(CarrosService);
-  private readonly auth = inject(AuthService);
   private readonly campoCarro = viewChild.required<ElementRef<HTMLInputElement>>('carro');
 
   readonly limite = LIMITE_LISTA;
@@ -161,9 +164,8 @@ export class EntregaComponent implements OnInit {
   readonly porRegistrar = signal<string | null>(null);
   /** Proceso elegido por quien no tiene uno propio (administrador, almacén). */
   readonly tipoElegido = signal('');
-  /** Proceso del perfil de la sesión; nulo si puede ver todos. */
-  readonly tipoPropio = computed(() => this.auth.permisos()?.tipo ?? null);
-  readonly tipoRegistro = computed(() => this.tipoPropio() ?? (this.tipoElegido() as TipoCarro | ''));
+  /** Se activa solo si el servidor no encuentra el carro en el catálogo de NOW y no sabe su proceso. */
+  readonly pideProceso = signal(false);
   /** Momento de la última consulta: de aquí sale el "hace cuánto" de cada carro. */
   readonly ahora = signal(Date.now());
 
@@ -195,6 +197,8 @@ export class EntregaComponent implements OnInit {
     this.operacion.error.set('');
     this.registro.mensaje.set('');
     this.porRegistrar.set(null);
+    this.pideProceso.set(false);
+    this.tipoElegido.set('');
 
     this.carros.buscarPorNumero(numero).subscribe({
       next: (carro) => this.liberarEscaneado(carro),
@@ -246,9 +250,12 @@ export class EntregaComponent implements OnInit {
 
   /** Da de alta un carro que regresa vacío y aún no existía en el sistema: queda disponible. */
   registrar(numero: string): void {
-    const tipo = this.tipoPropio() ? undefined : (this.tipoElegido() as TipoCarro);
+    const tipo = this.pideProceso() ? (this.tipoElegido() as TipoCarro) : undefined;
     this.registro.ejecutar(
-      this.carros.registrar(numero, tipo),
+      this.carros.registrar(numero, tipo).pipe(
+        // 422: el carro no está en el catálogo y su perfil no tiene proceso: hay que preguntarlo.
+        tap({ error: (fallo) => fallo?.status === 422 && this.pideProceso.set(true) }),
+      ),
       (carro) => `Carro ${carro.numero} registrado: ya está disponible para ${ETIQUETAS_TIPO[carro.tipo]}`,
       'No se pudo registrar el carro',
       () => {

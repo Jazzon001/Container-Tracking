@@ -12,6 +12,7 @@ import {
 } from './carro.model';
 import { AuthService } from './auth.service';
 import { CarrosService } from './carros.service';
+import { MayusculasDirective } from './mayusculas.directive';
 import { hace } from './tiempo';
 
 /** Cada cuánto se vuelve a consultar la lista. Es un token para poder acortarlo en las pruebas. */
@@ -22,6 +23,7 @@ export const INTERVALO_ACTUALIZACION_MS = new InjectionToken<number>('INTERVALO_
 
 @Component({
   selector: 'app-carros',
+  imports: [MayusculasDirective],
   template: `
     <h1>Carros</h1>
     @if (procesoPropio(); as proceso) {
@@ -45,6 +47,7 @@ export const INTERVALO_ACTUALIZACION_MS = new InjectionToken<number>('INTERVALO_
       <label>
         Buscar carro
         <input
+          mayusculas
           type="search"
           name="buscar"
           #caja

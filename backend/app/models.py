@@ -64,6 +64,22 @@ class Carro(Base):
     estado_desde: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=ahora)
 
 
+class CatalogoCarro(Base):
+    """Carro que existe en la planta y proceso al que pertenece, según el Excel de NOW.
+
+    No es inventario: solo permite saber de qué proceso es un carro la primera vez que llega
+    a la liberación. Se llena con `scripts/cargar_catalogo.py`.
+    """
+
+    __tablename__ = "catalogo_carros"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    numero: Mapped[str] = mapped_column(String(50), unique=True, index=True)
+    tipo: Mapped[TipoCarro] = mapped_column(
+        Enum(TipoCarro, name="tipocarro_catalogo", native_enum=False, length=20)
+    )
+
+
 class Carga(Base):
     """Un viaje de un carro: desde que POY lo carga hasta que Almacén lo recibe vacío.
 

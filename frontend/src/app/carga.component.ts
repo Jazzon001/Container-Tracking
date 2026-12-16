@@ -2,10 +2,11 @@ import { Component, ElementRef, afterNextRender, inject, viewChild } from '@angu
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { CarrosService } from './carros.service';
 import { Operacion } from './operacion';
+import { MayusculasDirective } from './mayusculas.directive';
 
 @Component({
   selector: 'app-carga',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, MayusculasDirective],
   template: `
     <h1>Cargar carro</h1>
     <p class="ayuda">Escanea o escribe el número del carro y el código del contenedor elemento.</p>
@@ -14,6 +15,7 @@ import { Operacion } from './operacion';
       <label>
         Carro
         <input
+          mayusculas
           #carro
           name="carro"
           autocomplete="off"
@@ -25,6 +27,7 @@ import { Operacion } from './operacion';
       <label>
         Contenedor elemento
         <input
+          mayusculas
           #contenedor
           name="contenedor"
           autocomplete="off"

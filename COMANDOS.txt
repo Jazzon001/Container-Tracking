@@ -67,6 +67,11 @@ python -m scripts.crear_usuario USUARIO ROL
 python -m scripts.importar_carros ..\datos\Carros.xlsx
 python -m scripts.importar_carros ..\datos\Carros.xlsx --guardar
 
+# Catálogo de carros (de qué proceso es cada carro): primero revisar y luego guardar.
+# Así Liberar no pregunta el proceso de un carro nuevo. NO crea inventario: sigue en 0.
+python -m scripts.cargar_catalogo ..\datos\Carros.xlsx
+python -m scripts.cargar_catalogo ..\datos\Carros.xlsx --guardar
+
 # Reporte de carros desde el Excel de movimientos (lee datos\movimientos_now.xlsx)
 python -m scripts.reporte_carros
 
