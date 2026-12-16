@@ -21,6 +21,16 @@ export class CarrosService {
     return this.http.get<Carro[]>(`${this.apiUrl}/carros`);
   }
 
+  /**
+   * Los carros que ve cualquiera sin iniciar sesión (solo lectura, sin contenedor elemento).
+   * Tienen la misma forma que los demás para reutilizar la pantalla de Carros.
+   */
+  listarPublico(): Observable<Carro[]> {
+    return this.http
+      .get<Omit<Carro, 'contenedor_elemento'>[]>(`${this.apiUrl}/publico/carros`)
+      .pipe(map((carros) => carros.map((carro) => ({ ...carro, contenedor_elemento: null }))));
+  }
+
   /** Los carros en tránsito: los que están por liberarse. La API trae solo los del proceso del usuario. */
   listarEnTransito(): Observable<Carro[]> {
     return this.http.get<Carro[]>(`${this.apiUrl}/carros`, { params: new HttpParams({ fromObject: { estado: 'en_transito' } }) });

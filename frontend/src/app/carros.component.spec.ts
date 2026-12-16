@@ -19,15 +19,17 @@ describe('CarrosComponent', () => {
   let fixture: ComponentFixture<CarrosComponent>;
   let el: HTMLElement;
   let listar: ReturnType<typeof vi.fn>;
+  let listarPublico: ReturnType<typeof vi.fn>;
 
   /** `proceso`: el proceso del perfil (null: ve todos, como el administrador). */
-  async function crear(respuesta: unknown, intervaloMs = 600_000, proceso: TipoCarro | null = null) {
+  async function crear(respuesta: unknown, intervaloMs = 600_000, proceso: TipoCarro | null = null, conSesion = true) {
     listar = vi.fn().mockReturnValue(respuesta);
+    listarPublico = vi.fn().mockReturnValue(respuesta);
     await TestBed.configureTestingModule({
       imports: [CarrosComponent],
       providers: [
-        { provide: CarrosService, useValue: { listar } },
-        { provide: AuthService, useValue: { permisos: signal({ tipo: proceso }) } },
+        { provide: CarrosService, useValue: { listar, listarPublico } },
+        { provide: AuthService, useValue: { autenticado: signal(conSesion), permisos: signal(conSesion ? { tipo: proceso } : null) } },
         { provide: INTERVALO_ACTUALIZACION_MS, useValue: intervaloMs },
       ],
     }).compileComponents();
@@ -88,6 +90,33 @@ describe('CarrosComponent', () => {
     await crear(throwError(() => ({ status: 500 })));
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('No se pudieron cargar los carros');
     expect(el.textContent).not.toContain('Cargando');
+  });
+
+  describe('sin iniciar sesión (vista pública)', () => {
+    it('consulta la lista pública y no la privada', async () => {
+      await crear(of(CARROS), 600_000, null, false);
+      expect(listarPublico).toHaveBeenCalled();
+      expect(listar).not.toHaveBeenCalled();
+    });
+
+    it('muestra los números de carro, las tarjetas de estado y el selector de proceso', async () => {
+      await crear(of(CARROS), 600_000, null, false);
+      expect(numeros()).toEqual(['C-001', 'C-002', 'D-003']);
+      expect(el.querySelectorAll('.tarjeta').length).toBe(3);
+      expect(el.querySelector('select[name="tipo"]')).not.toBeNull();
+    });
+
+    it('avisa que es una vista de solo lectura', async () => {
+      await crear(of(CARROS), 600_000, null, false);
+      expect(el.querySelector('.publico')?.textContent).toContain('solo lectura');
+    });
+
+    it('con sesión no muestra el aviso y usa la lista privada', async () => {
+      await crear(of(CARROS));
+      expect(el.querySelector('.publico')).toBeNull();
+      expect(listar).toHaveBeenCalled();
+      expect(listarPublico).not.toHaveBeenCalled();
+    });
   });
 
   describe('filtros', () => {

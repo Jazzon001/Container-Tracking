@@ -1,5 +1,7 @@
-import { Component, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { AuthService } from './auth.service';
 import { ConexionService } from './conexion.service';
 
@@ -7,6 +9,12 @@ import { ConexionService } from './conexion.service';
   selector: 'app-root',
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
   template: `
+    @if (!auth.autenticado() && !enLogin()) {
+      <header class="barra">
+        <span class="marca">Container Tracking</span>
+        <a class="boton-sesion" routerLink="/login">Iniciar sesión</a>
+      </header>
+    }
     @if (auth.autenticado()) {
       <header class="barra">
         <span class="marca">Container Tracking</span>
@@ -36,6 +44,12 @@ import { ConexionService } from './conexion.service';
       background: var(--color-superficie); border-bottom: 1px solid var(--color-borde);
     }
     .marca { font-weight: 700; letter-spacing: 0.02em; }
+    .boton-sesion {
+      display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem;
+      font-weight: 600; text-decoration: none;
+      color: var(--color-sobre-primario); background: var(--color-primario);
+      border-radius: var(--radio);
+    }
     nav { display: flex; flex-wrap: wrap; gap: 0.25rem; }
     nav a {
       display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.75rem;
@@ -55,6 +69,15 @@ export class App {
   protected readonly auth = inject(AuthService);
   protected readonly conexion = inject(ConexionService);
   private readonly router = inject(Router);
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((evento): evento is NavigationEnd => evento instanceof NavigationEnd),
+      map((evento) => evento.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+  /** En la pantalla de inicio de sesión no tiene sentido el botón «Iniciar sesión». */
+  protected readonly enLogin = computed(() => this.url().startsWith('/login'));
 
   salir(): void {
     this.auth.logout();

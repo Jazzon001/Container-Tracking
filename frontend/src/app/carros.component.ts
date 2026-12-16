@@ -26,6 +26,9 @@ export const INTERVALO_ACTUALIZACION_MS = new InjectionToken<number>('INTERVALO_
   imports: [MayusculasDirective],
   template: `
     <h1>Carros</h1>
+    @if (!auth.autenticado()) {
+      <p class="detalle publico">Vista pública, solo lectura. Si operas los carros, inicia sesión.</p>
+    }
     @if (procesoPropio(); as proceso) {
       <p class="detalle proceso">Carros de {{ etiquetasTipo[proceso] }}</p>
     }
@@ -140,7 +143,7 @@ export const INTERVALO_ACTUALIZACION_MS = new InjectionToken<number>('INTERVALO_
 })
 export class CarrosComponent implements OnInit {
   private readonly carrosService = inject(CarrosService);
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
   private readonly recarga = new Subject<void>();
 
   readonly estados = ESTADOS;
@@ -197,7 +200,7 @@ export class CarrosComponent implements OnInit {
     this.recarga
       .pipe(
         switchMap(() =>
-          this.carrosService.listar().pipe(
+          (this.auth.autenticado() ? this.carrosService.listar() : this.carrosService.listarPublico()).pipe(
             map((carros) => ({ carros })),
             catchError(() => of(null)),
           ),

@@ -53,6 +53,18 @@ class CarroOut(BaseModel):
     estado_desde: FechaUTC
 
 
+class CarroPublico(BaseModel):
+    """Lo único que ve alguien sin sesión: sin contenedor elemento ni nada del producto."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    numero: str
+    tipo: TipoCarro
+    estado: EstadoCarro
+    estado_desde: FechaUTC
+
+
 class CargaOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

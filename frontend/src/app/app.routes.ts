@@ -20,5 +20,6 @@ export const routes: Routes = [
   },
   { path: 'historial', component: HistorialComponent, canActivate: [authGuard] },
   { path: 'reporte', component: ReporteComponent, canActivate: [authGuard, permisoGuard('reportes')] },
-  { path: '', redirectTo: 'carros', pathMatch: 'full' },
+  // Sin sesión: cualquiera puede consultar los carros (solo lectura). Operar exige iniciar sesión.
+  { path: '', component: CarrosComponent, pathMatch: 'full' },
 ];

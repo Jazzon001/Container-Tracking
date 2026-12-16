@@ -41,9 +41,17 @@ describe('App', () => {
     expect(el.querySelector('.barra')?.textContent).toContain('Container Tracking');
   });
 
-  it('no muestra la barra sin sesión (por ejemplo, en el login)', async () => {
+  it('sin sesión muestra la marca y el botón Iniciar sesión, pero ningún menú ni Salir', async () => {
     await crear(false);
-    expect(el.querySelector('.barra')).toBeNull();
+    expect(el.querySelector('.barra')?.textContent).toContain('Container Tracking');
+    expect(el.querySelector<HTMLAnchorElement>('.boton-sesion')?.textContent).toContain('Iniciar sesión');
+    expect(el.querySelector('nav')).toBeNull();
+    expect(el.querySelector('.barra button')).toBeNull();
+  });
+
+  it('con sesión no muestra el botón Iniciar sesión', async () => {
+    await crear(true, 'poy');
+    expect(el.querySelector('.boton-sesion')).toBeNull();
   });
 
   it('cierra la sesión y vuelve al login al pulsar Salir', async () => {
@@ -119,6 +127,22 @@ describe('App', () => {
     it('Almacén (perfil anterior) ve Carros, Recibir e Historial', async () => {
       await crear(true, 'almacen');
       expect(enlaces()).toEqual(['Carros', 'Liberar', 'Historial']);
+    });
+  });
+
+  describe('en la pantalla de inicio de sesión', () => {
+    it('no repite el botón Iniciar sesión', async () => {
+      await TestBed.configureTestingModule({
+        imports: [App],
+        providers: [provideRouter([{ path: 'login', children: [] }]), { provide: AuthService, useValue: { autenticado: signal(false), puede: () => false } }],
+      }).compileComponents();
+      const f = TestBed.createComponent(App);
+      f.detectChanges();
+      expect(f.nativeElement.querySelector('.boton-sesion')).not.toBeNull();
+
+      await TestBed.inject(Router).navigateByUrl('/login');
+      f.detectChanges();
+      expect(f.nativeElement.querySelector('.boton-sesion')).toBeNull();
     });
   });
 });

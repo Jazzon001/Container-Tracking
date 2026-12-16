@@ -146,6 +146,20 @@ describe('CarrosService', () => {
     });
   });
 
+  describe('listarPublico', () => {
+    it('pide la lista pública sin sesión y deja el contenedor elemento vacío', () => {
+      let resultado: Carro[] = [];
+      servicio.listarPublico().subscribe((carros) => (resultado = carros));
+
+      const peticion = http.expectOne('http://api.test/publico/carros');
+      expect(peticion.request.method).toBe('GET');
+      peticion.flush([{ id: 7, numero: 'P-1', tipo: 'poy', estado: 'disponible', estado_desde: '2026-12-16T12:00:00Z' }]);
+
+      expect(resultado[0].numero).toBe('P-1');
+      expect(resultado[0].contenedor_elemento).toBeNull();
+    });
+  });
+
   describe('registrar', () => {
     it('da de alta el carro; envía el proceso solo si se indica', () => {
       servicio.registrar('P-1').subscribe();

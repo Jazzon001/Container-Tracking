@@ -101,6 +101,7 @@ Backend (FastAPI + SQLAlchemy) y frontend (Angular) en desarrollo.
 |---|---|
 | `POST /auth/login` | Inicia sesión y devuelve un token y el rol del usuario |
 | `POST /usuarios` | Crea un usuario (solo administrador) |
+| `GET /publico/carros` | **Sin sesión**: lista de carros (número, proceso, estado y desde cuándo; sin contenedor elemento). Solo lectura (ADR 0010) |
 | `POST /carros` | Registra un carro (número y tipo: `poy`, `dty` o `twisting`) |
 | `GET /carros` | Lista carros; filtros opcionales `?estado=`, `?numero=`, `?tipo=` y `?contenedor_elemento=` |
 | `GET /carros/{id}` | Consulta un carro |
