@@ -46,49 +46,74 @@ describe('PanelComponent', () => {
   const numeros = () => [...el.querySelectorAll('.ficha strong')].map((n) => n.textContent);
   const click = (b: HTMLElement) => { b.click(); fixture.detectChanges(); };
 
-  it('muestra los tres procesos como botones (no desplegable), con sus disponibles', async () => {
+  it('muestra los tres procesos como botones (no desplegable), cada uno con su total de carros', async () => {
     await crear();
     expect(el.querySelector('select')).toBeNull();
     expect(el.querySelectorAll('.proceso').length).toBe(3);
-    expect(proceso('POY').textContent).toContain('2');
+    expect(proceso('POY').textContent).toContain('5');
     expect(proceso('DTY').textContent).toContain('1');
-    expect(proceso('Twisting').textContent).toContain('0');
+    expect(proceso('Twisting').textContent).toContain('1');
   });
 
-  it('empieza en POY y muestra las tarjetas de los tres estados con su cantidad', async () => {
+  it('al abrir no hay nada presionado: sin tarjetas de estado ni lista', async () => {
     await crear();
+    el.querySelectorAll('.proceso').forEach((b) => expect(b.getAttribute('aria-pressed')).toBe('false'));
+    expect(el.querySelectorAll('.estado').length).toBe(0);
+    expect(el.querySelectorAll('.ficha').length).toBe(0);
+    expect(el.textContent).toContain('Elige un proceso');
+  });
+
+  it('al elegir un proceso aparecen las tres tarjetas de estado con su cantidad, aún sin lista', async () => {
+    await crear();
+    click(proceso('POY'));
     expect(proceso('POY').getAttribute('aria-pressed')).toBe('true');
     expect(estado('disponible').querySelector('.cantidad')?.textContent).toBe('2');
     expect(estado('en_transito').querySelector('.cantidad')?.textContent).toBe('2');
     expect(estado('en_mantenimiento').querySelector('.cantidad')?.textContent).toBe('1');
-  });
-
-  it('muestra la parte de cada estado respecto del total del proceso', async () => {
-    await crear();
     expect(estado('disponible').textContent).toContain('40% de 5');
+    expect(el.querySelectorAll('.ficha').length).toBe(0);
+    expect(el.textContent).toContain('Elige un estado');
   });
 
-  it('empieza mostrando los números de los disponibles, en orden natural', async () => {
+  it('al elegir un estado muestra los números, en orden natural los disponibles', async () => {
     await crear();
+    click(proceso('POY'));
+    click(estado('disponible'));
     expect(numeros()).toEqual(['P2', 'P10']);
   });
 
-  it('al elegir otro proceso cambian las tarjetas y la lista', async () => {
+  it('en tránsito muestra primero el que lleva más tiempo', async () => {
     await crear();
+    click(proceso('POY'));
+    click(estado('en_transito'));
+    expect(numeros()).toEqual(['P4', 'P3']);
+  });
+
+  it('al cambiar de proceso vuelve a pedir el estado', async () => {
+    await crear();
+    click(proceso('POY'));
+    click(estado('disponible'));
     click(proceso('DTY'));
     expect(estado('disponible').querySelector('.cantidad')?.textContent).toBe('1');
+    expect(el.querySelectorAll('.ficha').length).toBe(0);
+    click(estado('disponible'));
     expect(numeros()).toEqual(['D1']);
   });
 
-  it('al tocar un estado muestra sus números; en tránsito, primero el que lleva más tiempo', async () => {
+  it('tocar de nuevo el proceso o el estado elegido lo suelta', async () => {
     await crear();
-    click(estado('en_transito'));
-    expect(numeros()).toEqual(['P4', 'P3']);
-    expect(estado('en_transito').getAttribute('aria-pressed')).toBe('true');
+    click(proceso('POY'));
+    click(estado('disponible'));
+    click(estado('disponible'));
+    expect(el.querySelectorAll('.ficha').length).toBe(0);
+    click(proceso('POY'));
+    expect(el.querySelectorAll('.estado').length).toBe(0);
   });
 
   it('busca por número, en mayúsculas', async () => {
     await crear();
+    click(proceso('POY'));
+    click(estado('disponible'));
     const caja = el.querySelector<HTMLInputElement>('input[name="buscar"]')!;
     caja.value = 'p1';
     caja.dispatchEvent(new Event('input'));
@@ -98,6 +123,8 @@ describe('PanelComponent', () => {
 
   it('nunca muestra contenedor elemento ni opciones de operar', async () => {
     await crear();
+    click(proceso('POY'));
+    click(estado('disponible'));
     expect(el.textContent).not.toMatch(/contenedor/i);
     expect(el.querySelector('form')).toBeNull();
   });
@@ -105,13 +132,16 @@ describe('PanelComponent', () => {
   it('con muchos carros muestra los primeros y avisa', async () => {
     const muchos = Array.from({ length: LIMITE_FICHAS + 5 }, (_, i) => carro(i + 1, `P${i + 1}`, 'poy', 'disponible'));
     await crear(of(muchos));
+    click(proceso('POY'));
+    click(estado('disponible'));
     expect(numeros().length).toBe(LIMITE_FICHAS);
     expect(el.querySelector('.nota')?.textContent).toContain(`${LIMITE_FICHAS} de ${LIMITE_FICHAS + 5}`);
   });
 
   it('avisa cuando no hay carros en ese estado', async () => {
-    await crear();
+    await crear(of(CARROS.filter((c) => c.id !== 7)));
     click(proceso('Twisting'));
+    click(estado('disponible'));
     expect(el.querySelector('.vacio')?.textContent).toContain('No hay carros en este estado');
   });
 

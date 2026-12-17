@@ -46,60 +46,70 @@ export const LIMITE_FICHAS = 120;
 
     <div class="procesos" role="group" aria-label="Proceso">
       @for (tipo of tipos; track tipo) {
-        <button type="button" class="proceso" [attr.aria-pressed]="proceso() === tipo" (click)="proceso.set(tipo)">
+        <button type="button" class="proceso" [attr.aria-pressed]="proceso() === tipo" (click)="elegirProceso(tipo)">
           <span class="nombre">{{ etiquetasTipo[tipo] }}</span>
-          <span class="resumen"><strong>{{ disponiblesPorProceso()[tipo] }}</strong> disponibles</span>
+          <span class="resumen"><strong>{{ totalesPorProceso()[tipo] }}</strong> carros</span>
         </button>
       }
     </div>
 
-    <div class="estados" role="group" aria-label="Estado">
-      @for (estado of estados; track estado) {
-        <button
-          type="button"
-          class="estado"
-          [attr.data-estado]="estado"
-          [attr.aria-pressed]="verEstado() === estado"
-          (click)="verEstado.set(estado)"
-        >
-          <span class="etiqueta">{{ etiquetas[estado] }}</span>
-          <span class="cantidad">{{ conteos()[estado] }}</span>
-          <span class="pista" aria-hidden="true"><span class="relleno" [style.width.%]="porcentaje(estado)"></span></span>
-          <span class="parte">{{ porcentaje(estado) }}% de {{ total() }}</span>
-        </button>
-      }
-    </div>
-
-    <section class="lista" aria-label="Números de carro">
-      <div class="encabezado">
-        <h2>{{ etiquetas[verEstado()] }} · {{ etiquetasTipo[proceso()] }}</h2>
-        <input
-          mayusculas
-          type="search"
-          name="buscar"
-          aria-label="Buscar carro"
-          placeholder="Buscar carro"
-          autocomplete="off"
-          #caja
-          [value]="busqueda()"
-          (input)="busqueda.set(caja.value)"
-        />
-      </div>
-      @if (error()) { <p role="alert">{{ error() }}</p> }
-      <ul class="fichas" [attr.data-estado]="verEstado()">
-        @for (carro of mostrados(); track carro.id) {
-          <li class="ficha">
-            <strong>{{ carro.numero }}</strong>
-            <small>{{ hace(carro.estado_desde, ahora()) }}</small>
-          </li>
-        } @empty {
-          <li class="vacio">{{ cargando() ? 'Cargando carros…' : 'No hay carros en este estado' }}</li>
+    @if (proceso(); as elegido) {
+      <div class="estados" role="group" [attr.aria-label]="'Estado de ' + etiquetasTipo[elegido]">
+        @for (estado of estados; track estado) {
+          <button
+            type="button"
+            class="estado"
+            [attr.data-estado]="estado"
+            [attr.aria-pressed]="verEstado() === estado"
+            (click)="elegirEstado(estado)"
+          >
+            <span class="etiqueta">{{ etiquetas[estado] }}</span>
+            <span class="cantidad">{{ conteos()[estado] }}</span>
+            <span class="pista" aria-hidden="true"><span class="relleno" [style.width.%]="porcentaje(estado)"></span></span>
+            <span class="parte">{{ porcentaje(estado) }}% de {{ total() }}</span>
+          </button>
         }
-      </ul>
-      @if (visibles().length > limite) {
-        <p class="nota">Se muestran {{ limite }} de {{ visibles().length }}; escribe un número para acotar.</p>
+      </div>
+    } @else {
+      <p class="guia">Elige un proceso para ver sus carros.</p>
+    }
+
+    @if (proceso(); as elegido) {
+      @if (verEstado(); as seleccionado) {
+        <section class="lista" aria-label="Números de carro">
+          <div class="encabezado">
+            <h2>{{ etiquetas[seleccionado] }} · {{ etiquetasTipo[elegido] }}</h2>
+            <input
+              mayusculas
+              type="search"
+              name="buscar"
+              aria-label="Buscar carro"
+              placeholder="Buscar carro"
+              autocomplete="off"
+              #caja
+              [value]="busqueda()"
+              (input)="busqueda.set(caja.value)"
+            />
+          </div>
+          <ul class="fichas" [attr.data-estado]="seleccionado">
+            @for (carro of mostrados(); track carro.id) {
+              <li class="ficha">
+                <strong>{{ carro.numero }}</strong>
+                <small>{{ hace(carro.estado_desde, ahora()) }}</small>
+              </li>
+            } @empty {
+              <li class="vacio">{{ cargando() ? 'Cargando carros…' : 'No hay carros en este estado' }}</li>
+            }
+          </ul>
+          @if (visibles().length > limite) {
+            <p class="nota">Se muestran {{ limite }} de {{ visibles().length }}; escribe un número para acotar.</p>
+          }
+        </section>
+      } @else {
+        <p class="guia">Elige un estado para ver los números de carro.</p>
       }
-    </section>
+    }
+    @if (error()) { <p role="alert">{{ error() }}</p> }
   `,
   styles: `
     :host { display: block; }
@@ -118,6 +128,7 @@ export const LIMITE_FICHAS = 120;
     @keyframes pulso { 70% { box-shadow: 0 0 0 0.5rem transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
     @media (prefers-reduced-motion: reduce) { .punto { animation: none; } }
 
+    .guia { margin: 0 0 1rem; padding: 1rem; text-align: center; color: var(--color-suave); }
     .procesos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-bottom: 1rem; }
     .proceso {
       display: flex; flex-direction: column; align-items: flex-start; gap: 0.125rem; padding: 0.875rem 1rem;
@@ -176,8 +187,9 @@ export class PanelComponent implements OnInit {
   readonly hace = hace;
 
   readonly carros = signal<Carro[]>([]);
-  readonly proceso = signal<TipoCarro>('poy');
-  readonly verEstado = signal<EstadoCarro>('disponible');
+  /** Nada elegido al abrir: primero el proceso, luego el estado, y al final la lista. */
+  readonly proceso = signal<TipoCarro | null>(null);
+  readonly verEstado = signal<EstadoCarro | null>(null);
   readonly busqueda = signal('');
   readonly cargando = signal(true);
   readonly error = signal('');
@@ -188,9 +200,9 @@ export class PanelComponent implements OnInit {
     new Date(this.ahora()).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }),
   );
 
-  readonly disponiblesPorProceso = computed(() => {
+  readonly totalesPorProceso = computed(() => {
     const total = Object.fromEntries(TIPOS.map((tipo) => [tipo, 0])) as Record<TipoCarro, number>;
-    for (const carro of this.carros()) if (carro.estado === 'disponible') total[carro.tipo]++;
+    for (const carro of this.carros()) total[carro.tipo]++;
     return total;
   });
 
@@ -205,6 +217,7 @@ export class PanelComponent implements OnInit {
 
   readonly visibles = computed(() => {
     const estado = this.verEstado();
+    if (estado === null) return [];
     const texto = this.busqueda().trim().toUpperCase();
     const lista = this.delProceso().filter(
       (carro) => carro.estado === estado && (!texto || carro.numero.toUpperCase().includes(texto)),
@@ -253,6 +266,18 @@ export class PanelComponent implements OnInit {
 
   ngOnInit(): void {
     this.cargar();
+  }
+
+  /** Tocar el proceso elegido lo suelta; tocar otro cambia de proceso y vuelve a pedir el estado. */
+  elegirProceso(tipo: TipoCarro): void {
+    this.proceso.set(this.proceso() === tipo ? null : tipo);
+    this.verEstado.set(null);
+    this.busqueda.set('');
+  }
+
+  elegirEstado(estado: EstadoCarro): void {
+    this.verEstado.set(this.verEstado() === estado ? null : estado);
+    this.busqueda.set('');
   }
 
   cargar(): void {
