@@ -1,4 +1,5 @@
 """Reglas de negocio de los carros, independientes de HTTP."""
+import re
 from datetime import datetime
 
 from sqlalchemy import select, update
@@ -7,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.errores import CarroExistente, CarroNoEncontrado, ContenedorEnUso, EstadoInvalido
 from app.models import Carga, Carro, EstadoCarro, TipoCarro
+from app.services.catalogo import tipo_en_catalogo
 from app.tiempo import ahora
 
 
@@ -125,3 +127,38 @@ def entregar_carro(db: Session, carro_id: int) -> Carro:
     )
     db.commit()
     return _carro_actualizado(db, carro_id)
+
+
+# Los carros de POY van de dos en dos: P201A y P201B se mueven siempre juntos.
+_LADOS = re.compile(r"^(.+\d)([AB])$")
+
+
+def numero_de_la_pareja(carro: Carro) -> str | None:
+    """El número del otro lado (P201A -> P201B), o None si el carro no es de POY o no tiene lado."""
+    lados = _LADOS.match(carro.numero)
+    if carro.tipo != TipoCarro.POY or lados is None:
+        return None
+    return lados.group(1) + ("B" if lados.group(2) == "A" else "A")
+
+
+def liberar_pareja(db: Session, carro: Carro) -> Carro | None:
+    """Libera también el otro lado del carro, para que nadie lo haga lado por lado.
+
+    - Si el otro lado está en tránsito, se libera.
+    - Si todavía no existe pero está en el catálogo de NOW, se registra ya disponible.
+    - Si ya está disponible, en mantenimiento o no existe en el catálogo, no se toca.
+    Devuelve el otro lado si cambió, o None si no hubo nada que hacer."""
+    numero = numero_de_la_pareja(carro)
+    if numero is None:
+        return None
+    pareja = db.scalar(select(Carro).where(Carro.numero == numero))
+    try:
+        if pareja is None:
+            if tipo_en_catalogo(db, numero) != carro.tipo:
+                return None
+            return registrar_disponible(db, numero, carro.tipo)
+        if pareja.estado == EstadoCarro.EN_TRANSITO:
+            return entregar_carro(db, pareja.id)
+    except (CarroExistente, EstadoInvalido):
+        return None  # otro usuario se adelantó: el otro lado ya quedó como debía
+    return None

@@ -2,7 +2,7 @@ import { Component, ElementRef, OnInit, afterNextRender, computed, inject, signa
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { mensajeDeApi } from './api-error';
 import { tap } from 'rxjs';
-import { Carro, ETIQUETAS_TIPO, TIPOS, TipoCarro } from './carro.model';
+import { Carro, CarroLiberado, ETIQUETAS_TIPO, TIPOS, TipoCarro } from './carro.model';
 import { CarroNoExiste, CarrosService } from './carros.service';
 import { Operacion } from './operacion';
 import { hace } from './tiempo';
@@ -10,6 +10,14 @@ import { MayusculasDirective } from './mayusculas.directive';
 
 /** Cuántos carros se muestran a la vez: con más, la búsqueda sirve para acotar. */
 export const LIMITE_LISTA = 50;
+
+/** "Carro P1A liberado: ..." o, si se liberó con su otro lado, "Carros P1A y P1B liberados: ...". */
+function mensajeLiberado(carro: CarroLiberado, accion: 'liberado' | 'registrado'): string {
+  const destino = `disponible${carro.pareja ? 's' : ''} para ${ETIQUETAS_TIPO[carro.tipo]}`;
+  return carro.pareja
+    ? `Carros ${carro.numero} y ${carro.pareja.numero} ${accion}s: ya están ${destino}`
+    : `Carro ${carro.numero} ${accion}: ya está ${destino}`;
+}
 
 @Component({
   selector: 'app-entrega',
@@ -223,7 +231,7 @@ export class EntregaComponent implements OnInit {
     }
     this.operacion.ejecutar(
       this.carros.entregar(carro.id),
-      (liberado) => `Carro ${liberado.numero} liberado: ya está disponible para ${ETIQUETAS_TIPO[liberado.tipo]}`,
+      (liberado) => mensajeLiberado(liberado, 'liberado'),
       'No se pudo liberar el carro',
       () => this.alTerminar(),
     );
@@ -239,7 +247,7 @@ export class EntregaComponent implements OnInit {
   liberar(carro: Carro): void {
     this.liberacion.ejecutar(
       this.carros.entregar(carro.id),
-      (liberado) => `Carro ${liberado.numero} liberado: ya está disponible para POY`,
+      (liberado) => mensajeLiberado(liberado, 'liberado'),
       'No se pudo liberar el carro',
       () => {
         this.confirmando.set(null);
@@ -256,7 +264,7 @@ export class EntregaComponent implements OnInit {
         // 422: el carro no está en el catálogo y su perfil no tiene proceso: hay que preguntarlo.
         tap({ error: (fallo) => fallo?.status === 422 && this.pideProceso.set(true) }),
       ),
-      (carro) => `Carro ${carro.numero} registrado: ya está disponible para ${ETIQUETAS_TIPO[carro.tipo]}`,
+      (carro) => mensajeLiberado(carro, 'registrado'),
       'No se pudo registrar el carro',
       () => {
         this.porRegistrar.set(null);

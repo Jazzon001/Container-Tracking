@@ -13,6 +13,11 @@ export interface Carro {
   estado_desde: string;
 }
 
+/** Un carro liberado y, si se liberó junto con él, su otro lado (los de POY van de dos en dos: A y B). */
+export interface CarroLiberado extends Carro {
+  pareja: Carro | null;
+}
+
 /** Texto que ve el usuario para cada estado. Sus claves son la lista de estados. */
 export const ETIQUETAS_ESTADO: Record<EstadoCarro, string> = {
   disponible: 'Disponible',

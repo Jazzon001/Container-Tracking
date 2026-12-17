@@ -159,10 +159,11 @@ describe('PanelComponent', () => {
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('No se pudieron cargar');
   });
 
-  it('el botón Actualizar vuelve a consultar', async () => {
+  it('arriba solo dice "En vivo" y la hora: sin tarjeta de título ni botones', async () => {
     await crear();
-    click(el.querySelector<HTMLButtonElement>('.vivo button')!);
-    expect(listarPublico).toHaveBeenCalledTimes(2);
+    expect(el.querySelector('h1')).toBeNull();
+    expect(el.querySelector('.vivo')?.textContent).toMatch(/En vivo · \d{1,2}:\d{2}/);
+    expect(el.querySelector('.vivo button')).toBeNull();
   });
 
   it('vuelve a consultar solo cada cierto tiempo', async () => {

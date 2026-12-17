@@ -5,13 +5,22 @@ from app.database import get_db
 from app.dependencias import carro_accesible, permisos_de, requiere_permiso, requiere_roles, usuario_actual
 from app.errores import ProcesoRequerido, SinPermiso
 from app.models import Carro, EstadoCarro, Rol, TipoCarro, Usuario
-from app.schemas import CargaCarro, CarroCreate, CarroOut, CarroRegistro
+from app.schemas import CargaCarro, CarroCreate, CarroLiberado, CarroOut, CarroRegistro
 from app.services import carros as servicio
 from app.services import catalogo as servicio_catalogo
 
 # Consultar carros: cualquier usuario con sesión iniciada, pero solo los de su proceso.
 # Cada operación que cambia datos exige además un permiso (ver app/permisos.py).
 router = APIRouter(prefix="/carros", tags=["carros"], dependencies=[Depends(usuario_actual)])
+
+
+def _con_pareja(db: Session, carro: Carro) -> CarroLiberado:
+    """Libera también el otro lado del carro (P201A <-> P201B) y lo incluye en la respuesta."""
+    pareja = servicio.liberar_pareja(db, carro)
+    return CarroLiberado(
+        **CarroOut.model_validate(carro).model_dump(),
+        pareja=CarroOut.model_validate(pareja) if pareja else None,
+    )
 
 
 @router.post(
@@ -26,7 +35,7 @@ def crear_carro(datos: CarroCreate, db: Session = Depends(get_db)):
 
 @router.post(
     "/registro",
-    response_model=CarroOut,
+    response_model=CarroLiberado,
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(requiere_permiso("liberar"))],
 )
@@ -42,7 +51,7 @@ def registrar_carro(
         raise ProcesoRequerido()
     if not permisos.ve(tipo):
         raise SinPermiso()
-    return servicio.registrar_disponible(db, datos.numero, tipo)
+    return _con_pareja(db, servicio.registrar_disponible(db, datos.numero, tipo))
 
 
 @router.get("", response_model=list[CarroOut])
@@ -78,8 +87,8 @@ def cargar_carro(carro_id: int, datos: CargaCarro, db: Session = Depends(get_db)
 
 @router.post(
     "/{carro_id}/entrega",
-    response_model=CarroOut,
+    response_model=CarroLiberado,
     dependencies=[Depends(requiere_permiso("liberar")), Depends(carro_accesible)],
 )
 def entregar_carro(carro_id: int, db: Session = Depends(get_db)):
-    return servicio.entregar_carro(db, carro_id)
+    return _con_pareja(db, servicio.entregar_carro(db, carro_id))

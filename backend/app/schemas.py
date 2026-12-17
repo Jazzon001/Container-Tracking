@@ -53,6 +53,12 @@ class CarroOut(BaseModel):
     estado_desde: FechaUTC
 
 
+class CarroLiberado(CarroOut):
+    """El carro liberado y, si se liberó junto con él, su otro lado (P201A + P201B)."""
+
+    pareja: CarroOut | None = None
+
+
 class CarroPublico(BaseModel):
     """Lo único que ve alguien sin sesión: sin contenedor elemento ni nada del producto."""
 

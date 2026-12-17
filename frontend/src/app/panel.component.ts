@@ -35,23 +35,16 @@ export const LIMITE_FICHAS = 120;
   selector: 'app-panel',
   imports: [MayusculasDirective],
   template: `
-    <header class="portada">
-      <div>
-        <p class="sobretitulo">Container Tracking</p>
-        <h1>Estado de los carros</h1>
-      </div>
-      <p class="vivo" role="status">
-        <span class="punto" [class.apagado]="error()" aria-hidden="true"></span>
-        @if (error()) {
-          Sin conexión con el servidor
-        } @else if (cargando()) {
-          Cargando…
-        } @else {
-          En vivo · {{ horaActualizacion() }}
-        }
-        <button type="button" class="secundario" (click)="cargar()">Actualizar</button>
-      </p>
-    </header>
+    <p class="vivo" role="status">
+      <span class="punto" [class.apagado]="error()" aria-hidden="true"></span>
+      @if (error()) {
+        Sin conexión con el servidor
+      } @else if (cargando()) {
+        Cargando…
+      } @else {
+        En vivo · {{ horaActualizacion() }}
+      }
+    </p>
 
     <div class="procesos" role="group" aria-label="Proceso">
       @for (tipo of tipos; track tipo) {
@@ -122,16 +115,7 @@ export const LIMITE_FICHAS = 120;
   `,
   styles: `
     :host { display: block; }
-    .portada {
-      display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem;
-      margin-bottom: 1.25rem; padding: 1.5rem; border-radius: 1.25rem;
-      background: linear-gradient(135deg, color-mix(in srgb, var(--color-primario) 20%, var(--color-superficie)), var(--color-superficie) 70%);
-      border: 1px solid var(--color-borde);
-      box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 10px 28px rgb(0 0 0 / 0.08);
-    }
-    .sobretitulo { margin: 0 0 0.25rem; font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-suave); }
-    h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2.25rem); line-height: 1.1; letter-spacing: -0.02em; }
-    .vivo { display: flex; align-items: center; gap: 0.625rem; margin: 0; font-weight: 500; color: var(--color-suave); }
+    .vivo { display: flex; align-items: center; gap: 0.625rem; margin: 0 0 1rem; font-weight: 600; color: var(--color-suave); }
     .punto { width: 0.625rem; height: 0.625rem; border-radius: 50%; background: var(--color-ok); box-shadow: 0 0 0 0 var(--color-ok); animation: pulso 2s infinite; }
     .punto.apagado { background: var(--color-error); animation: none; }
     @keyframes pulso { 70% { box-shadow: 0 0 0 0.5rem transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }

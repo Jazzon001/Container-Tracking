@@ -97,6 +97,19 @@ describe('EntregaComponent', () => {
     expect(document.activeElement).toBe(campo());
   });
 
+  it('si se liberó también el otro lado (A y B), lo dice en el mismo mensaje', async () => {
+    await crear();
+    entregar.mockReturnValue(
+      of({ ...DISPONIBLE, numero: 'P201A', pareja: { ...DISPONIBLE, id: 9, numero: 'P201B' } }),
+    );
+    escribir('P201A');
+    await enviar();
+
+    expect(el.querySelector('form [role="status"]')?.textContent).toContain(
+      'Carros P201A y P201B liberados: ya están disponibles para POY',
+    );
+  });
+
   it('pide un número si el campo está vacío', async () => {
     await crear();
     await enviar();
