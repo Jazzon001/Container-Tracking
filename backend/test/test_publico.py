@@ -26,9 +26,27 @@ def test_muestra_los_carros_en_cualquier_estado(cliente_anonimo, client, crear_c
     assert estados == {"P-1": "disponible", "P-2": "en_transito"}
 
 
-def test_la_respuesta_se_puede_reutilizar_unos_segundos(cliente_anonimo):
+def test_nunca_se_sirve_una_copia_vieja(cliente_anonimo):
     r = cliente_anonimo.get("/publico/carros")
-    assert r.headers["cache-control"] == "public, max-age=10"
+    assert r.headers["cache-control"] == "no-cache"
+
+
+def test_si_nada_cambio_responde_304_sin_cuerpo(cliente_anonimo, crear_carro):
+    crear_carro("P-1", "poy")
+    primera = cliente_anonimo.get("/publico/carros")
+    repetida = cliente_anonimo.get("/publico/carros", headers={"If-None-Match": primera.headers["etag"]})
+    assert repetida.status_code == 304
+    assert repetida.content == b""
+
+
+def test_si_un_carro_cambia_de_estado_la_respuesta_es_nueva(cliente_anonimo, crear_carro, cargar):
+    carro = crear_carro("P-1", "poy")
+    antes = cliente_anonimo.get("/publico/carros").headers["etag"]
+    cargar(carro["id"])
+    r = cliente_anonimo.get("/publico/carros", headers={"If-None-Match": antes})
+    assert r.status_code == 200
+    assert r.headers["etag"] != antes
+    assert r.json()[0]["estado"] == "en_transito"
 
 
 def test_es_solo_lectura(cliente_anonimo):

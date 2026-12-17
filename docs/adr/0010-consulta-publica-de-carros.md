@@ -12,7 +12,7 @@ Hasta ahora toda la API exigía sesión. La empresa necesita que cualquier perso
 
 1. Un endpoint público nuevo, `GET /publico/carros`, sin sesión. Es de **solo lectura**: la ruta no admite otros métodos.
 2. Devuelve solo `id`, `numero`, `tipo`, `estado` y `estado_desde`. **Nunca** el contenedor elemento (dato del producto) ni usuarios, historial o reportes.
-3. La respuesta lleva `Cache-Control: public, max-age=10`, para que muchas consultas seguidas no golpeen la base.
+3. La respuesta lleva `Cache-Control: no-cache` y un `ETag`: nunca se sirve una copia vieja, y si nada cambió la API responde 304 sin datos. Así la pantalla pública puede consultar cada 3 segundos (solo con la ventana a la vista) sin pesar.
 4. En el frontend, la ruta `/` muestra la misma pantalla de Carros (selector de proceso, tarjetas de estado, lista y búsqueda) leyendo ese endpoint. La barra superior sin sesión muestra el botón «Iniciar sesión».
 5. Todo lo demás sigue igual: cada operación exige sesión y el permiso de su perfil. El service worker no guarda en caché las consultas públicas (solo `/carros` y `/cargas`).
 

@@ -2,9 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { Carro } from './carro.model';
-import { INTERVALO_ACTUALIZACION_MS } from './carros.component';
 import { CarrosService } from './carros.service';
-import { LIMITE_FICHAS, PanelComponent } from './panel.component';
+import { INTERVALO_PANEL_MS, LIMITE_FICHAS, PanelComponent } from './panel.component';
 
 const hace = (horas: number) => new Date(Date.now() - horas * 3_600_000).toISOString();
 const carro = (id: number, numero: string, tipo: Carro['tipo'], estado: Carro['estado'], horas = 1): Carro => ({
@@ -32,7 +31,7 @@ describe('PanelComponent', () => {
       imports: [PanelComponent],
       providers: [
         { provide: CarrosService, useValue: { listarPublico } },
-        { provide: INTERVALO_ACTUALIZACION_MS, useValue: intervaloMs },
+        { provide: INTERVALO_PANEL_MS, useValue: intervaloMs },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(PanelComponent);
@@ -173,6 +172,24 @@ describe('PanelComponent', () => {
       vi.advanceTimersByTime(2100);
       expect(listarPublico.mock.calls.length).toBeGreaterThanOrEqual(3);
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('por defecto se actualiza cada pocos segundos, no cada medio minuto', () => {
+    expect(TestBed.inject(INTERVALO_PANEL_MS)).toBeLessThanOrEqual(5000);
+  });
+
+  it('con la ventana en segundo plano no consulta', async () => {
+    vi.useFakeTimers();
+    try {
+      await crear(of(CARROS), 1000);
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      listarPublico.mockClear();
+      vi.advanceTimersByTime(5000);
+      expect(listarPublico).not.toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
       vi.useRealTimers();
     }
   });

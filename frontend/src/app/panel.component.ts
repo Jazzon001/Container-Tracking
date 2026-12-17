@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, InjectionToken, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, catchError, fromEvent, interval, map, of, switchMap } from 'rxjs';
 import {
@@ -10,10 +10,19 @@ import {
   TIPOS,
   TipoCarro,
 } from './carro.model';
-import { INTERVALO_ACTUALIZACION_MS } from './carros.component';
 import { CarrosService } from './carros.service';
 import { MayusculasDirective } from './mayusculas.directive';
 import { hace } from './tiempo';
+
+/**
+ * Cada cuánto se consulta mientras la ventana está a la vista. Es corto a propósito (un carro
+ * liberado debe verse casi al instante) y barato: si nada cambió, la API responde 304 sin datos.
+ * Es un token para poder acortarlo en las pruebas.
+ */
+export const INTERVALO_PANEL_MS = new InjectionToken<number>('INTERVALO_PANEL_MS', {
+  providedIn: 'root',
+  factory: () => 3_000,
+});
 
 /** Cuántos números de carro se muestran a la vez: con más, la búsqueda sirve para acotar. */
 export const LIMITE_FICHAS = 120;
@@ -252,9 +261,12 @@ export class PanelComponent implements OnInit {
         this.cargando.set(false);
       });
 
-    interval(inject(INTERVALO_ACTUALIZACION_MS))
+    // En segundo plano no se consulta: al volver a la ventana se actualiza en el acto (abajo).
+    interval(inject(INTERVALO_PANEL_MS))
       .pipe(takeUntilDestroyed())
-      .subscribe(() => this.cargar());
+      .subscribe(() => {
+        if (document.visibilityState !== 'hidden') this.cargar();
+      });
 
     // Al volver a la ventana (por ejemplo, desde otra aplicación), se actualiza en el acto.
     fromEvent(document, 'visibilitychange')

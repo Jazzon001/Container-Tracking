@@ -4,7 +4,9 @@ Cualquiera puede ver cuántos carros hay en cada estado y sus números. Nada má
 el contenedor elemento ni ninguna operación. Cargar, liberar, mantenimiento, historial y
 reportes siguen exigiendo sesión y permiso (ver ADR 0010).
 """
-from fastapi import APIRouter, Depends, Response
+import hashlib
+
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -13,11 +15,22 @@ from app.services import carros as servicio
 
 router = APIRouter(prefix="/publico", tags=["público"])
 
-# Una consulta pública puede repetirse muchas veces: el navegador la reutiliza unos segundos.
-SEGUNDOS_EN_CACHE = 10
 
 
 @router.get("/carros", response_model=list[CarroPublico])
-def listar_carros(response: Response, db: Session = Depends(get_db)):
-    response.headers["Cache-Control"] = f"public, max-age={SEGUNDOS_EN_CACHE}"
-    return servicio.listar_carros(db)
+def listar_carros(request: Request, response: Response, db: Session = Depends(get_db)):
+    """La lista siempre es la de este instante: nunca se reutiliza una copia vieja.
+
+    Para que consultarla muy seguido no pese, lleva una huella (ETag): si nada cambió desde la
+    última vez, se responde 304 sin cuerpo y el navegador reutiliza la lista que ya tiene.
+    """
+    carros = servicio.listar_carros(db)
+    huella = hashlib.sha1(
+        "|".join(f"{c.id}:{c.estado.value}:{c.estado_desde.isoformat()}" for c in carros).encode()
+    ).hexdigest()
+    etiqueta = f'"{huella}"'
+    cabeceras = {"ETag": etiqueta, "Cache-Control": "no-cache"}
+    if request.headers.get("if-none-match") == etiqueta:
+        return Response(status_code=304, headers=cabeceras)
+    response.headers.update(cabeceras)
+    return carros
