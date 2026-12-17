@@ -120,6 +120,32 @@ describe('PanelComponent', () => {
     expect(numeros()).toEqual(['P10']);
   });
 
+  it('en POY, los dos lados de un carro (A y B) cuentan como uno, en el total y en el estado', async () => {
+    const lados = [
+      carro(1, 'P201A', 'poy', 'disponible'),
+      carro(2, 'P201B', 'poy', 'disponible'),
+      carro(3, 'P202A', 'poy', 'en_transito'),
+      carro(4, 'P202B', 'poy', 'en_transito'),
+    ];
+    await crear(of(lados));
+    expect(proceso('POY').textContent).toContain('2');
+    click(proceso('POY'));
+    expect(estado('disponible').querySelector('.cantidad')?.textContent).toBe('1');
+    click(estado('disponible'));
+    expect(numeros()).toEqual(['P201 A+B']);
+  });
+
+  it('al buscar un lado (P201B) aparece su par', async () => {
+    await crear(of([carro(1, 'P201A', 'poy', 'disponible'), carro(2, 'P201B', 'poy', 'disponible'), carro(3, 'P300A', 'poy', 'disponible'), carro(4, 'P300B', 'poy', 'disponible')]));
+    click(proceso('POY'));
+    click(estado('disponible'));
+    const caja = el.querySelector<HTMLInputElement>('input[name="buscar"]')!;
+    caja.value = 'p201b';
+    caja.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(numeros()).toEqual(['P201 A+B']);
+  });
+
   it('nunca muestra contenedor elemento ni opciones de operar', async () => {
     await crear();
     click(proceso('POY'));

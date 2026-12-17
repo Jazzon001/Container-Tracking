@@ -12,6 +12,7 @@ import {
 } from './carro.model';
 import { CarrosService } from './carros.service';
 import { MayusculasDirective } from './mayusculas.directive';
+import { UnidadDeConteo, agruparPares } from './pares';
 import { hace } from './tiempo';
 
 /**
@@ -193,13 +194,16 @@ export class PanelComponent implements OnInit {
     new Date(this.ahora()).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }),
   );
 
+  /** Cada par de lados de POY (P201A + P201B) cuenta como un solo carro. */
+  private readonly unidades = computed<UnidadDeConteo[]>(() => agruparPares(this.carros()));
+
   readonly totalesPorProceso = computed(() => {
     const total = Object.fromEntries(TIPOS.map((tipo) => [tipo, 0])) as Record<TipoCarro, number>;
-    for (const carro of this.carros()) total[carro.tipo]++;
+    for (const unidad of this.unidades()) total[unidad.tipo]++;
     return total;
   });
 
-  private readonly delProceso = computed(() => this.carros().filter((carro) => carro.tipo === this.proceso()));
+  private readonly delProceso = computed(() => this.unidades().filter((carro) => carro.tipo === this.proceso()));
 
   readonly conteos = computed(() => {
     const total = Object.fromEntries(ESTADOS.map((estado) => [estado, 0])) as Record<EstadoCarro, number>;
@@ -213,7 +217,7 @@ export class PanelComponent implements OnInit {
     if (estado === null) return [];
     const texto = this.busqueda().trim().toUpperCase();
     const lista = this.delProceso().filter(
-      (carro) => carro.estado === estado && (!texto || carro.numero.toUpperCase().includes(texto)),
+      (carro) => carro.estado === estado && (!texto || carro.numeros.some((numero) => numero.toUpperCase().includes(texto))),
     );
     // Disponibles: por número, para ubicarlos rápido. Los demás: primero los que llevan más tiempo.
     return estado === 'disponible'
